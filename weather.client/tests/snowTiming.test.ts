@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hourlyLinkSearch, maxLinkTowns, readHourlyLink, readSnowLink, snowLinkPath } from '../src/snowLink.ts';
 import {
-    agreementByHour, cumulativeByHour, datesBetween, dayLabel, hourAt, hourlyRate, inchesText, intensity, localDayTime, overlapInches,
+    agreementByHour, cumulativeByHour, datesBetween, dayLabel, hourAt, hourLabelPx, hourlyRate, hourTickLabels, inchesText, intensity, localDayTime, overlapInches,
     periodSegments, spanSummary, timingSpan, timingText, townNow,
 } from '../src/snowTiming.ts';
 
@@ -175,4 +175,12 @@ test('the town clock keeps moving from the offset the server gave', () => {
     const later = Date.parse('2026-11-26T20:30:00Z');
     assert.equal(townNow('2026-11-26T13:05:00-05:00', later), '2026-11-26T15:30:00-05:00');
     assert.equal(townNow('2026-07-01T09:00:00+00:00', Date.parse('2026-07-01T10:00:00Z')), '2026-07-01T10:00:00+00:00');
+});
+
+test('hour ticks keep only the labels that fit the day\'s width', () => {
+    assert.deepEqual(hourTickLabels(hourLabelPx * 4), ['12am', '6am', '12pm', '6pm']);
+    assert.deepEqual(hourTickLabels(hourLabelPx * 4 - 1), ['12am', null, '12pm', null]);
+    assert.deepEqual(hourTickLabels(hourLabelPx * 2), ['12am', null, '12pm', null]);
+    assert.deepEqual(hourTickLabels(hourLabelPx * 2 - 1), [null, null, null, null]);
+    assert.deepEqual(hourTickLabels(0), [null, null, null, null]);
 });
