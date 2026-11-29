@@ -1,9 +1,9 @@
-import { useEffect, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { SnowCell, SnowHourly, SnowHourlySource, SnowSourceRow, SnowTown, WindCell } from '../api/snow';
 import { hourlyLinkSearch } from '../snowLink';
 import { sourceTitle } from '../sourceDescriptions';
 import {
-    agreementByHour, datesBetween, dayLabel, gustSegments, hourAt, hoursBetween, intensity, localDayTime, periodSegments, spanSummary,
+    agreementByHour, datesBetween, dayLabel, gustSegments, hourAt, hoursBetween, hourTickLabels, intensity, localDayTime, periodSegments, spanSummary,
     timingSpan, timingText, townNow, windSummary, windySpans, type TimedAmount,
 } from '../snowTiming';
 import { viewInfo } from '../stormViews';
@@ -67,12 +67,30 @@ function SnowTiming({ view, towns, sources, cells, windCells, start, end, hourly
     // The now line moves with the clock rather than staying where it was when the data loaded.
     const clock = useNow();
 
+    // The header's hour labels depend on how wide each day is drawn, so they follow the table's width.
+    const [tickWidth, setTickWidth] = useState(0);
+    const observer = useRef<ResizeObserver>(undefined);
+    const measureTicks = useCallback((element: HTMLDivElement | null) => {
+        observer.current?.disconnect();
+        observer.current = undefined;
+        if (!element) {
+            return;
+        }
+
+        setTickWidth(element.getBoundingClientRect().width);
+        if (typeof ResizeObserver !== 'undefined') {
+            observer.current = new ResizeObserver(entries => setTickWidth(entries[0].contentRect.width));
+            observer.current.observe(element);
+        }
+    }, []);
+
     if (!town) {
         return null;
     }
 
     const days = datesBetween(start, end);
     const hours = hoursBetween(start, end);
+    const tickLabels = hourTickLabels(tickWidth / days.length);
     const data = hourly(town.zip)?.data;
     const rows = sources.flatMap(source => {
         if (view === 'wind') {
@@ -148,6 +166,10 @@ function SnowTiming({ view, towns, sources, cells, windCells, start, end, hourly
                                 <td className="snow-timing-days" aria-hidden="true">
                                     <div style={{ gridTemplateColumns: `repeat(${days.length}, 1fr)` }}>
                                         {days.map(day => <span key={day}>{dayLabel(day)}</span>)}
+                                    </div>
+                                    <div ref={measureTicks} className="snow-timing-hours" style={{ gridTemplateColumns: `repeat(${days.length * 4}, 1fr)` }}>
+                                        {days.flatMap(day => tickLabels.map((label, quarter) =>
+                                            <span key={`${day}-${quarter}`} className={quarter === 0 ? 'midnight' : undefined}>{label}</span>))}
                                     </div>
                                 </td>
                             </tr>
@@ -244,15 +266,15 @@ function SnowTiming({ view, towns, sources, cells, windCells, start, end, hourly
                 {view === 'wind'
                     ? <>From each source's first gust of 30 mph or more to its last on these dates. Darker shading is stronger: moderate
                         from 30 mph, heavy from 46 mph, when the NWS issues a Wind Advisory. Agree counts the sources shown with gusts of
-                        30 mph or more each hour, and the line marks now. NWS forecasts gusts in blocks of an hour or more.</>
+                        30 mph or more each hour, the line marks now, and the ticks under the dates mark 12am, 6am, 12pm and 6pm. NWS forecasts gusts in blocks of an hour or more.</>
                     : view === 'rain'
                         ? <>From each source's first rain to its last on these dates, counting melted snow and leaving out a trace. Darker
                             shading is heavier: light under 0.1 in/hr, moderate to 0.3 in/hr, heavy above. Agree counts the sources shown
-                            with rain falling each hour, and the line marks now. NWS and Weather Underground forecast in 6 to 12-hour
+                            with rain falling each hour, the line marks now, and the ticks under the dates mark 12am, 6am, 12pm and 6pm. NWS and Weather Underground forecast in 6 to 12-hour
                             blocks, so their times are approximate.</>
                         : <>From each source's first snow to its last on these dates, leaving out flurries. Darker shading is heavier
                             snow: light under ¼ in/hr, moderate to 1 in/hr, heavy above. Agree counts the sources shown with snow falling
-                            each hour, and the line marks now. NWS and Weather Underground forecast in 6 to 12-hour blocks, so their times
+                            each hour, the line marks now, and the ticks under the dates mark 12am, 6am, 12pm and 6pm. NWS and Weather Underground forecast in 6 to 12-hour blocks, so their times
                             are approximate.</>}
             </p>
         </section>

@@ -194,6 +194,22 @@ export function windySpans(gusts: TimedGust[]): TimedAmount[] {
         .map(gust => ({ start: gust.start, end: gust.end, lowInches: 1, highInches: Math.max(1, elapsedHours(gust.start, gust.end)) }));
 }
 
+/** The narrowest gap, in pixels, that fits an hour label such as "12pm" in the timing chart's header. */
+export const hourLabelPx = 32;
+
+/**
+ * The labels for a day's ticks at 12am, 6am, 12pm and 6pm in the timing chart's header, given the day's width in
+ * pixels. Labels that wouldn't fit are null, so a narrow day keeps midnight and noon, and a very narrow one only
+ * its ticks.
+ */
+export function hourTickLabels(dayPx: number): (string | null)[] {
+    if (dayPx >= hourLabelPx * 4) {
+        return ['12am', '6am', '12pm', '6pm'];
+    }
+
+    return dayPx >= hourLabelPx * 2 ? ['12am', null, '12pm', null] : [null, null, null, null];
+}
+
 /** How many hours the chart covers, from midnight starting `firstDate` to midnight ending `lastDate`. */
 export function hoursBetween(firstDate: string, lastDate: string): number {
     return datesBetween(firstDate, lastDate).length * 24;

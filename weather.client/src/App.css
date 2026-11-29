@@ -1751,6 +1751,28 @@ a.daily-row:focus-visible {
     text-align: center;
 }
 
+/* Ticks at 12am, 6am, 12pm and 6pm under the dates, each label starting at its tick. Midnight's is darker. */
+.snow-timing-days .snow-timing-hours {
+    margin-top: 2px;
+    font-size: 0.7rem;
+    line-height: 1;
+    text-align: left;
+    color: var(--text);
+}
+
+.snow-timing-hours span {
+    min-width: 0;
+    height: 0.7rem;
+    padding: 3px 0 0 2px;
+    overflow: hidden;
+    white-space: nowrap;
+    border-left: 1px solid var(--border);
+}
+
+.snow-timing-hours span.midnight {
+    border-left-color: var(--text);
+}
+
 /* The repeating gradient draws a line at the start of each day. */
 .snow-timing-strip {
     display: block;
