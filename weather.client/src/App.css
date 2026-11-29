@@ -1751,7 +1751,7 @@ a.daily-row:focus-visible {
     text-align: center;
 }
 
-/* Ticks at 12am, 6am, 12pm and 6pm under the dates, each label starting at its tick. Midnight's is taller. */
+/* Ticks at 12am, 6am, 12pm and 6pm under the dates, each label starting at its tick. Midnight's is darker. */
 .snow-timing-days .snow-timing-hours {
     margin-top: 2px;
     font-size: 0.7rem;
