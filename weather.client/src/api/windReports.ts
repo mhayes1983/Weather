@@ -62,9 +62,17 @@ export interface Area {
     north: number;
 }
 
-// The layers cover the world, and a query returns at most 2,000 stations, more than
-// North America has at full detail, so each asks only for the area around the view.
-export function windQueryUrl(layer: number, area: Area) {
+// A query returns at most this many stations, flagging the rest with
+// `exceededTransferLimit`, so larger areas are read a page at a time.
+export const windPageSize = 2000;
+
+// Enough for every station in the US and Canada at full detail, and most of the
+// world's at the thinner zoomed-out sets. Past this, the page says some are missing.
+export const windMaxPages = 3;
+
+// The layers cover the world, so each query asks only for the area around the view.
+// Pages are ordered by ID, so each one starts where the last ended.
+export function windQueryUrl(layer: number, area: Area, offset = 0) {
     const clamp = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value));
     const envelope = [clamp(area.west, 180), clamp(area.south, 90), clamp(area.east, 180), clamp(area.north, 90)]
         .map(value => value.toFixed(3))
@@ -78,6 +86,9 @@ export function windQueryUrl(layer: number, area: Area) {
         outFields: 'stationname,timeobs,windspeed,winddir,windgust',
         outSR: '4326',
         returnGeometry: 'true',
+        orderByFields: 'objectid',
+        resultOffset: String(offset),
+        resultRecordCount: String(windPageSize),
         f: 'json',
     });
 
@@ -131,19 +142,43 @@ export function readWindReports(response: unknown): WindReport[] {
     return reports;
 }
 
-export async function fetchWindReports(layer: number, area: Area, signal: AbortSignal): Promise<WindReport[]> {
-    const response = await fetch(windQueryUrl(layer, area), { signal });
-    if (!response.ok) {
-        throw new Error('The wind reports could not be loaded.');
+// Whether the service left stations out of this page.
+export function hasMoreWindReports(response: unknown) {
+    return (response as { exceededTransferLimit?: unknown } | null)?.exceededTransferLimit === true;
+}
+
+export interface WindReports {
+    reports: WindReport[];
+    // False when the area held more stations than the pages read.
+    complete: boolean;
+}
+
+export async function fetchWindReports(layer: number, area: Area, signal: AbortSignal): Promise<WindReports> {
+    const reports: WindReport[] = [];
+    for (let page = 0; page < windMaxPages; page++) {
+        const response = await fetch(windQueryUrl(layer, area, page * windPageSize), { signal });
+        if (!response.ok) {
+            throw new Error('The wind reports could not be loaded.');
+        }
+
+        // ArcGIS reports errors as 200 with an error object, which reads as no features.
+        const json: unknown = await response.json();
+        if ((json as { error?: unknown } | null)?.error) {
+            throw new Error('The wind reports could not be loaded.');
+        }
+
+        reports.push(...readWindReports(json));
+        if (!hasMoreWindReports(json)) {
+            return { reports, complete: true };
+        }
     }
 
-    // ArcGIS reports errors as 200 with an error object, which reads as no features.
-    const json: unknown = await response.json();
-    if ((json as { error?: unknown } | null)?.error) {
-        throw new Error('The wind reports could not be loaded.');
-    }
+    return { reports, complete: false };
+}
 
-    return readWindReports(json);
+// Identifies a station's marker across redraws of the same reports.
+export function windReportKey(report: WindReport) {
+    return `${report.station}|${report.lat}|${report.lon}`;
 }
 
 const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

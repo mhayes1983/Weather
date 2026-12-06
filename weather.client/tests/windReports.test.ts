@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    compassPoint, describeWind, readWindReports, windBand, windBands, windLayerForZoom, windQueryUrl,
+    compassPoint, describeWind, fetchWindReports, hasMoreWindReports, readWindReports, windBand, windBands,
+    windLayerForZoom, windMaxPages, windPageSize, windQueryUrl, windReportKey,
 } from '../src/api/windReports.ts';
+
+const maine = { west: -71.2, south: 42.9, east: -66.8, north: 47.5 };
+
+// Answers each page from `pages` in turn, recording the offsets asked for.
+async function withPages<T>(pages: unknown[], run: (offsets: number[]) => Promise<T>) {
+    const original = globalThis.fetch;
+    const offsets: number[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+        const offset = Number(new URL(String(input)).searchParams.get('resultOffset'));
+        offsets.push(offset);
+        return new Response(JSON.stringify(pages[offsets.length - 1] ?? { features: [] }));
+    }) as typeof fetch;
+
+    try {
+        return await run(offsets);
+    } finally {
+        globalThis.fetch = original;
+    }
+}
+
+function page(station: string, more: boolean) {
+    return {
+        features: [{ attributes: { stationname: station, windspeed: 5, winddir: 90 }, geometry: { x: -70, y: 44 } }],
+        ...(more ? { exceededTransferLimit: true } : {}),
+    };
+}
 
 const response = {
     features: [
@@ -66,8 +93,68 @@ test('shows more stations as the map zooms in', () => {
     assert.equal(windLayerForZoom(10), 260);
 });
 
+test('reads whether the service left stations out', () => {
+    assert.equal(hasMoreWindReports({ features: [], exceededTransferLimit: true }), true);
+    assert.equal(hasMoreWindReports({ features: [] }), false);
+    assert.equal(hasMoreWindReports(null), false);
+});
+
+test('reads one page when the service has no more', async () => {
+    const result = await withPages([page('KRKD', false)], async offsets => {
+        const reports = await fetchWindReports(260, maine, new AbortController().signal);
+        assert.deepEqual(offsets, [0]);
+        return reports;
+    });
+
+    assert.equal(result.complete, true);
+    assert.deepEqual(result.reports.map(report => report.station), ['KRKD']);
+});
+
+test('reads later pages while the service says there are more', async () => {
+    const result = await withPages([page('A', true), page('B', false)], async offsets => {
+        const reports = await fetchWindReports(240, maine, new AbortController().signal);
+        assert.deepEqual(offsets, [0, windPageSize]);
+        return reports;
+    });
+
+    assert.equal(result.complete, true);
+    assert.deepEqual(result.reports.map(report => report.station), ['A', 'B']);
+});
+
+test('says the reports are incomplete when the last page still has more', async () => {
+    const pages = Array.from({ length: windMaxPages }, (_, index) => page(`S${index}`, true));
+    const result = await withPages(pages, async offsets => {
+        const reports = await fetchWindReports(230, maine, new AbortController().signal);
+        assert.equal(offsets.length, windMaxPages);
+        return reports;
+    });
+
+    assert.equal(result.complete, false);
+    assert.equal(result.reports.length, windMaxPages);
+});
+
+test('fails on an error object, which the service sends as 200', async () => {
+    await withPages([{ error: { code: 400 } }], () =>
+        assert.rejects(fetchWindReports(260, maine, new AbortController().signal)));
+});
+
+test('keys a station by its name and place', () => {
+    const [gusty, calm] = readWindReports(response);
+
+    assert.equal(windReportKey(gusty), windReportKey({ ...gusty, mph: 1 }));
+    assert.notEqual(windReportKey(gusty), windReportKey(calm));
+});
+
+test('asks for a page by offset, ordered by ID', () => {
+    const url = new URL(windQueryUrl(240, maine, 4000));
+
+    assert.equal(url.searchParams.get('resultOffset'), '4000');
+    assert.equal(url.searchParams.get('resultRecordCount'), String(windPageSize));
+    assert.equal(url.searchParams.get('orderByFields'), 'objectid');
+});
+
 test('asks one sublayer for the stations with wind in an area', () => {
-    const url = new URL(windQueryUrl(260, { west: -71.2, south: 42.9, east: -66.8, north: 47.5 }));
+    const url = new URL(windQueryUrl(260, maine));
 
     assert.equal(url.host, 'mapservices.weather.noaa.gov');
     assert.equal(url.pathname, '/vector/rest/services/obs/surface_obs/MapServer/260/query');
