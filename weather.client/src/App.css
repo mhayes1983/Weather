@@ -601,6 +601,8 @@ thead th.measure-header {
 .date-column {
     position: sticky;
     left: 0;
+    /* Above the cells it scrolls over, including the Consensus range, whose opacity gives it a layer of its own. */
+    z-index: 1;
     text-align: left;
     font-weight: 500;
     background: var(--surface);
