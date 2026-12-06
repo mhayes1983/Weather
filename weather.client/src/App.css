@@ -1128,6 +1128,15 @@ thead th.measure-header {
     fill: currentColor;
 }
 
+/* The hourly storm charts' lines at 6am, 12pm and 6pm, fainter than midnight's. */
+.chart-grid-minor {
+    stroke: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.chart-hour-label {
+    font-size: 10px;
+}
+
 .chart-line {
     fill: none;
     stroke-width: 2;

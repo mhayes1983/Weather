@@ -1,7 +1,7 @@
 import type { DepthPoint, GustPeriod, SnowHourlySource, SnowPeriod } from '../api/snow';
 import type { HourlyLink } from '../snowLink';
 import {
-    cumulativeByHour, dayLabel, elapsedHours, fallingInchesPerHour, hourAt, hourlyRate, hoursBetween, inchesText, intensity,
+    cumulativeByHour, dayLabel, elapsedHours, fallingInchesPerHour, hourAt, hourlyRate, hoursBetween, hourTickLabels, inchesText, intensity,
     localDayTime, overlapInches, timingSpan, timingText, townNow, windyMph,
 } from '../snowTiming';
 import { formatAmount, type StormView } from '../stormViews';
@@ -18,11 +18,11 @@ interface SnowHourlyProps {
 }
 
 const width = 600;
-const height = 160;
+const height = 174;
 const left = 40;
 const right = 8;
 const top = 8;
-const bottom = 22;
+const bottom = 36;
 
 const nouns: Record<StormView, string> = { snow: 'snow', rain: 'rain', wind: 'wind', depth: 'snow depth' };
 
@@ -36,14 +36,26 @@ function amounts(source: SnowHourlySource, view: 'snow' | 'rain'): SnowPeriod[] 
     return view === 'rain' ? source.liquid ?? [] : source.periods;
 }
 
+/** A line at each midnight and fainter ones at 6am, 12pm and 6pm, with the hours labelled under the axis and the date under them. */
 function DayGrid({ x, start, end }: { x: (hour: number) => number; start: string; end: string }) {
     const days = hoursBetween(start, end) / 24;
+    // The labels are in the chart's own units, like the day's width, so what fits doesn't change with the drawn size.
+    const labels = hourTickLabels(x(24) - x(0));
+    const axis = height - bottom;
     return (
         <>
             {Array.from({ length: days }, (_, day) =>
                 <g key={day}>
-                    <line className="chart-grid" x1={x(day * 24)} x2={x(day * 24)} y1={top} y2={height - bottom} />
-                    <text className="chart-label" x={x(day * 24 + 12)} y={height - 6} textAnchor="middle">
+                    {labels.map((label, quarter) => {
+                        const at = x(day * 24 + quarter * 6);
+                        return (
+                            <g key={quarter}>
+                                <line className={quarter === 0 ? 'chart-grid' : 'chart-grid chart-grid-minor'} x1={at} x2={at} y1={top} y2={axis + 4} />
+                                {label && <text className="chart-label chart-hour-label" x={at + 2} y={axis + 14}>{label}</text>}
+                            </g>
+                        );
+                    })}
+                    <text className="chart-label" x={x(day * 24 + 12)} y={height - 4} textAnchor="middle">
                         {dayLabel(hourAt(start, day * 24).slice(0, 10))}
                     </text>
                 </g>
