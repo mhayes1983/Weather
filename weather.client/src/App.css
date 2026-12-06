@@ -601,6 +601,8 @@ thead th.measure-header {
 .date-column {
     position: sticky;
     left: 0;
+    /* Above the cells it scrolls over, including the Consensus range, whose opacity gives it a layer of its own. */
+    z-index: 1;
     text-align: left;
     font-weight: 500;
     background: var(--surface);
@@ -1124,6 +1126,15 @@ thead th.measure-header {
 .chart-label {
     font-size: 12px;
     fill: currentColor;
+}
+
+/* The hourly storm charts' lines at 6am, 12pm and 6pm, fainter than midnight's. */
+.chart-grid-minor {
+    stroke: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.chart-hour-label {
+    font-size: 10px;
 }
 
 .chart-line {
