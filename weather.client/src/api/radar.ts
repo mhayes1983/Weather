@@ -1,4 +1,4 @@
-export type MapModeId = 'radar' | 'precipType' | 'temperature' | 'clouds' | 'lightning';
+export type MapModeId = 'radar' | 'precipType' | 'temperature' | 'wind' | 'clouds' | 'lightning';
 
 export interface WmsLayer {
     service: string;
@@ -9,7 +9,8 @@ export interface WmsLayer {
 export interface MapMode {
     id: MapModeId;
     label: string;
-    kind: 'wms' | 'arcgis';
+    // Image tiles from a WMS or ArcGIS service, or station reports the page draws as markers.
+    kind: 'wms' | 'arcgis' | 'stations';
     service: string;
     layer: string;
     attribution: string;
@@ -29,6 +30,10 @@ export interface MapMode {
     scale?: LegendScale;
     // A page that explains colours the legend doesn't cover.
     noteLink?: { href: string; text: string };
+    // A legend the page draws itself, for a mode whose service has none it can use.
+    legend?: 'temperature' | 'wind';
+    // What a mode that doesn't animate shows, in the page heading.
+    latestLabel?: string;
 }
 
 export interface LegendScale {
@@ -72,6 +77,11 @@ const temperatureGroup = 0;
 // Any image sublayer of the group, for its colour scale. They all share one.
 const temperatureLegendLayer = 8;
 
+// Observed surface weather. Its wind sublayers (210 to 260) hold station reports,
+// queried as data because the service's own barbs show only a few stations until
+// zoomed in further than the map goes.
+export const windService = 'https://mapservices.weather.noaa.gov/vector/rest/services/obs/surface_obs/MapServer';
+
 export const mapModes: MapMode[] = [
     {
         id: 'radar',
@@ -109,6 +119,23 @@ export const mapModes: MapMode[] = [
         opacity: 0.6,
         refreshMs: 1_800_000,
         note: 'Temperature is the National Weather Service forecast for the next few hours, not measured readings.',
+        legend: 'temperature',
+        latestLabel: 'Latest forecast',
+    },
+    {
+        id: 'wind',
+        label: 'Wind',
+        kind: 'stations',
+        service: windService,
+        layer: '',
+        attribution: `Wind: ${noaa}`,
+        animated: false,
+        opacity: 1,
+        // Most stations report hourly.
+        refreshMs: 600_000,
+        note: 'Wind is measured at weather stations, not forecast, so it shows only where there\'s a station, and fewer stations show when zoomed out. Each arrow points the way the wind is blowing, coloured by its sustained speed and labelled in mph, with any gust after G. A dot with no number is calm. Point at or tap a station for its name and time.',
+        legend: 'wind',
+        latestLabel: 'Latest reports',
     },
     {
         id: 'clouds',

@@ -92,6 +92,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li><strong>Radar</strong>: precipitation intensity. Snow can look weaker than it is.</li>
                 <li><strong>Precip type</strong>: whether radar precipitation is snow, rain mixed with hail, or one of five kinds of rain, estimated from radar and model temperatures. Point at or tap a colour in its scale to see what it means. Sleet and freezing rain have no colour of their own.</li>
                 <li><strong>Temperature</strong>: the National Weather Service forecast for the next few hours, not measured readings. It doesn't animate, and uses your °F or °C setting for its scale.</li>
+                <li><strong>Wind</strong>: the latest wind measured at weather stations, so it shows only where there's a station, and zooming in shows more of them. Each arrow points the way the wind is blowing and is coloured by its sustained speed, with the speed in mph beside it and any gust after G, such as 14 G22. A dot with no number is calm. Point at or tap a station for its name, direction and the time of its reading. It doesn't animate.</li>
                 <li><strong>Clouds</strong>: infrared satellite images, which work day and night.</li>
                 <li><strong>Lightning &amp; warnings</strong>: lightning strikes in each 15 minutes, over current NWS warnings, watches and advisories.</li>
             </ul>

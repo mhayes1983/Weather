@@ -98,7 +98,7 @@ test('gives every mode a unique id and one kind of legend', () => {
     assert.equal(new Set(mapModes.map(mode => mode.id)).size, mapModes.length);
 
     for (const mode of mapModes) {
-        const legends = [mode.kind === 'arcgis', Boolean(mode.legendKey), Boolean(mode.scale)].filter(Boolean);
+        const legends = [Boolean(mode.legend), Boolean(mode.legendKey), Boolean(mode.scale)].filter(Boolean);
         assert.ok(legends.length <= 1, `${mode.id} has ${legends.length} legends`);
     }
 });
@@ -114,6 +114,24 @@ test('explains the clouds scale and links the warning colours', () => {
     assert.match(lightning.noteLink?.href ?? '', /^https:\/\/www\.weather\.gov\//);
 });
 
-test('animates every mode except temperature', () => {
-    assert.deepEqual(mapModes.filter(mode => !mode.animated).map(mode => mode.id), ['temperature']);
+test('animates every mode except temperature and wind, which say what they show', () => {
+    const still = mapModes.filter(mode => !mode.animated);
+
+    assert.deepEqual(still.map(mode => mode.id), ['temperature', 'wind']);
+    for (const mode of still) {
+        assert.ok(mode.latestLabel, `${mode.id} has no heading label`);
+    }
+});
+
+test('draws wind from station reports with its own key', () => {
+    const wind = mapModes.find(mode => mode.id === 'wind')!;
+
+    assert.equal(wind.kind, 'stations');
+    assert.equal(wind.legend, 'wind');
+    assert.match(wind.service, /\/obs\/surface_obs\/MapServer$/);
+    assert.match(wind.note, /measured/i);
+});
+
+test('gives only temperature the temperature scale', () => {
+    assert.deepEqual(mapModes.filter(mode => mode.legend === 'temperature').map(mode => mode.id), ['temperature']);
 });
