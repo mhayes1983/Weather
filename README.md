@@ -10,7 +10,7 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
-- Maps page: a zoomable US map of radar, precipitation type, temperature, clouds, or lightning with warnings
+- Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
 - Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column
 - Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest climate station
 - Storm Forecast: each source's snow, rain, strongest gust and snow depth for one storm's dates across several towns, with averages, timing, reports, alerts and an outage risk guide
@@ -125,10 +125,11 @@ The Maps page shows one map type at a time over an OpenStreetMap map, with Maine
 - **Radar:** NOAA/NWS base reflectivity, with a two-hour loop. Snow can look weaker than it is.
 - **Precip type:** rain, snow, convective rain and hail from the same NOAA service. It has no sleet or freezing rain category.
 - **Temperature:** the NWS forecast for the coming hours, not observed values.
+- **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust.
 - **Clouds:** GOES infrared satellite from NOAA nowCOAST.
 - **Lightning & warnings:** strike density from nowCOAST, under the current NWS warnings.
 
-The browser loads these images directly from NOAA and OpenStreetMap, so the page needs no key and no server code.
+The browser loads these images, and the wind reports, directly from NOAA and OpenStreetMap, so the page needs no key and no server code.
 
 ## Storm Forecast
 

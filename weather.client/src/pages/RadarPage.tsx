@@ -6,6 +6,9 @@ import {
     type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type TemperatureLegendStep,
 } from '../api/radar';
 import { imageVersion, keepLayer, mapLayerKey, selectFrames } from '../api/radarFrames';
+import {
+    describeWind, fetchWindReports, windBand, windBands, windLayerForZoom, windReportKey, type WindReport,
+} from '../api/windReports';
 import { displayTemperature, type Unit } from '../temperature';
 
 const frameMs = 700;
@@ -51,6 +54,46 @@ function createLayer(mode: MapMode, time: string | undefined, version: number): 
     });
 }
 
+// A station's wind as an arrow pointing the way it blows, coloured by its sustained
+// speed, with the speed and any gust beside it. A calm or variable wind has a dot, and
+// a calm one no label. A focusable marker can be reached with Tab, which opens its
+// tooltip; zoomed out there are too many to tab through.
+function windMarker(report: WindReport, focusable: boolean) {
+    const speed = Math.round(report.mph);
+    const element = document.createElement('div');
+    element.className = 'wind-station';
+    element.style.setProperty('--wind-colour', windBand(report.mph).colour);
+
+    const arrow = report.direction === undefined || speed === 0
+        ? '<circle r="4" />'
+        : `<path d="M0,-9 L5.5,5 L0,2 L-5.5,5 Z" transform="rotate(${(report.direction + 180) % 360})" />`;
+    element.innerHTML = `<svg viewBox="-10 -10 20 20" aria-hidden="true">${arrow}</svg>`;
+
+    // A dot alone is calm, which leaves room for the stations with wind.
+    if (speed > 0 || report.gustMph !== undefined) {
+        const label = document.createElement('span');
+        label.textContent = `${speed}${report.gustMph === undefined ? '' : ` G${Math.round(report.gustMph)}`}`;
+        element.append(label);
+    }
+
+    // Built as text, because station names come from another service.
+    const description = describeWind(report);
+    const tooltip = document.createElement('span');
+    tooltip.textContent = description;
+
+    const marker = L.marker([report.lat, report.lon], {
+        icon: L.divIcon({ html: element, className: 'wind-marker', iconSize: [20, 20], iconAnchor: [10, 10] }),
+        keyboard: focusable,
+    }).bindTooltip(tooltip, { direction: 'top', offset: [0, -8] });
+
+    // Leaflet makes a focusable marker a button, which needs a name.
+    if (focusable) {
+        marker.on('add', () => marker.getElement()?.setAttribute('aria-label', description));
+    }
+
+    return marker;
+}
+
 type FailedTile = { key: string; tile: HTMLElement };
 
 function trackTiles(layer: L.TileLayer, layerKey: string, setFailedTiles: Dispatch<SetStateAction<FailedTile[]>>) {
@@ -76,6 +119,9 @@ function RadarPage({ unit }: RadarPageProps) {
     const [timesFailed, setTimesFailed] = useState(false);
     const [failedTiles, setFailedTiles] = useState<FailedTile[]>([]);
     const [staticVersion, setStaticVersion] = useState(0);
+    const [windFailed, setWindFailed] = useState(false);
+    const [windIncomplete, setWindIncomplete] = useState(false);
+    const windGroup = useRef<L.LayerGroup>(null);
 
     const mode = mapModes.find(candidate => candidate.id === modeId)!;
 
@@ -215,10 +261,121 @@ function RadarPage({ unit }: RadarPageProps) {
         };
     }, [mode]);
 
+    // Station reports are drawn as markers, for the stations in view, from NOAA's pick of
+    // stations for the zoom level. A refresh keeps the old markers until new reports load.
+    useEffect(() => {
+        const radarMap = map.current!;
+        if (mode.kind !== 'stations') {
+            windGroup.current?.remove();
+            windGroup.current = null;
+            return;
+        }
+
+        const group = windGroup.current ?? L.layerGroup().addTo(radarMap);
+        windGroup.current = group;
+        radarMap.attributionControl.addAttribution(mode.attribution);
+
+        const controller = new AbortController();
+        let loaded: { layer: number; area: L.LatLngBounds; reports: WindReport[] } | undefined;
+        let pending: { layer: number; area: L.LatLngBounds } | undefined;
+        // The markers drawn from `drawnFrom`, by station, so a pan only adds and removes
+        // the stations crossing the edge of the view.
+        let drawnFrom: typeof loaded;
+        const markers = new Map<string, L.Marker>();
+
+        // Asks for a margin around the view, so small moves need no new request.
+        function load(layer: number, view: L.LatLngBounds) {
+            if (pending && pending.layer === layer && pending.area.contains(view)) {
+                return;
+            }
+
+            const area = view.pad(0.5);
+            const request = { layer, area };
+            pending = request;
+            const edges = { west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth() };
+            fetchWindReports(layer, edges, controller.signal)
+                .then(({ reports, complete }) => {
+                    if (pending !== request) {
+                        return;
+                    }
+
+                    pending = undefined;
+                    loaded = { layer, area, reports };
+                    setWindFailed(false);
+                    setWindIncomplete(!complete);
+                    draw();
+                })
+                .catch(() => {
+                    if (pending === request) {
+                        pending = undefined;
+                    }
+                    if (!controller.signal.aborted) {
+                        setWindFailed(true);
+                    }
+                });
+        }
+
+        function draw() {
+            const layer = windLayerForZoom(radarMap.getZoom());
+            const view = radarMap.getBounds();
+            if (!loaded || loaded.layer !== layer || !loaded.area.contains(view)) {
+                load(layer, view);
+                return;
+            }
+
+            if (drawnFrom !== loaded) {
+                group.clearLayers();
+                markers.clear();
+                drawnFrom = loaded;
+            }
+
+            // Every station is reachable by keyboard only at full detail, where few are in view.
+            const focusable = layer === windLayerForZoom(Infinity);
+            const shown = view.pad(0.2);
+            const wanted = new Set<string>();
+            for (const report of loaded.reports) {
+                if (!shown.contains([report.lat, report.lon])) {
+                    continue;
+                }
+
+                const key = windReportKey(report);
+                wanted.add(key);
+                if (!markers.has(key)) {
+                    const marker = windMarker(report, focusable);
+                    markers.set(key, marker);
+                    group.addLayer(marker);
+                }
+            }
+
+            for (const [key, marker] of markers) {
+                if (!wanted.has(key)) {
+                    group.removeLayer(marker);
+                    markers.delete(key);
+                }
+            }
+        }
+
+        draw();
+        radarMap.on('moveend', draw);
+
+        return () => {
+            controller.abort();
+            radarMap.off('moveend', draw);
+            radarMap.attributionControl.removeAttribution(mode.attribution);
+        };
+    }, [mode, staticVersion]);
+
     useEffect(() => {
         const radarMap = map.current!;
         const loadedLayers = layers.current;
         const frameKeys = frames.map(frame => frameKey(mode, frame));
+
+        // Station modes draw markers instead of images.
+        if (mode.kind === 'stations') {
+            loadedLayers.forEach(layer => layer.remove());
+            loadedLayers.clear();
+            return;
+        }
 
         let layer = loadedLayers.get(key);
         if (!layer) {
@@ -284,6 +441,8 @@ function RadarPage({ unit }: RadarPageProps) {
         setSelected(undefined);
         setPlaying(false);
         setTimesFailed(false);
+        setWindFailed(false);
+        setWindIncomplete(false);
     }
 
     function handleSlider(index: number) {
@@ -298,7 +457,7 @@ function RadarPage({ unit }: RadarPageProps) {
 
     function timeLabel() {
         if (!mode.animated) {
-            return 'Latest forecast';
+            return mode.latestLabel ?? 'Latest image';
         }
 
         if (!current) {
@@ -350,6 +509,10 @@ function RadarPage({ unit }: RadarPageProps) {
                         : 'The loop is unavailable, so only the latest image is shown.'}
                 </p>}
             {tilesFailed && <p className="error" role="alert">Some map images couldn't be loaded.</p>}
+            {windFailed && mode.kind === 'stations' &&
+                <p className="error" role="alert">Wind reports couldn't be loaded, so the map may be empty or out of date.</p>}
+            {windIncomplete && !windFailed && mode.kind === 'stations' &&
+                <p className="error" role="status">There are too many stations around this view to show them all, so some are missing. Zoom in to see every station.</p>}
 
             <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
 
@@ -379,8 +542,12 @@ function RadarPage({ unit }: RadarPageProps) {
 }
 
 function Legend({ mode, unit }: { mode: MapMode; unit: Unit }) {
-    if (mode.kind === 'arcgis') {
+    if (mode.legend === 'temperature') {
         return <TemperatureLegend unit={unit} />;
+    }
+
+    if (mode.legend === 'wind') {
+        return <WindLegend />;
     }
 
     if (mode.legendKey) {
@@ -450,6 +617,22 @@ function KeyedLegend({ mode, entries }: { mode: MapMode; entries: LegendKeyEntry
                     : 'Point at or tap a colour to see what it means.'}
             </p>
         </div>
+    );
+}
+
+function WindLegend() {
+    return (
+        <figure className="wind-legend" aria-label="Wind colour key">
+            <figcaption>Sustained wind, mph</figcaption>
+            <ul>
+                {windBands.map(band =>
+                    <li key={band.from}>
+                        <span className="wind-legend-swatch" style={{ background: band.colour }} aria-hidden="true" />
+                        {band.label}
+                    </li>
+                )}
+            </ul>
+        </figure>
     );
 }
 
