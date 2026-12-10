@@ -50,13 +50,19 @@ public sealed class ClimateStations(IHttpClientFactory httpClientFactory, Weathe
     {
         var yesterday = Acis.Date(today.AddDays(-1));
         AcisStation? fallback = null;
+
+        // A degree of longitude is shorter than one of latitude, so each box is widened east and west to
+        // reach as many miles as it does north and south. Then a box covers every station within
+        // radius × MilesPerDegree, which the stop rule below relies on.
+        var longitudeScale = 1 / Math.Cos(latitude * Math.PI / 180);
         foreach (var radius in SearchRadiiDegrees)
         {
+            var longitudeRadius = radius * longitudeScale;
             var body = new JsonObject
             {
                 ["bbox"] = string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{longitude - radius},{latitude - radius},{longitude + radius},{latitude + radius}"),
+                    $"{longitude - longitudeRadius},{latitude - radius},{longitude + longitudeRadius},{latitude + radius}"),
                 ["sdate"] = yesterday,
                 ["edate"] = yesterday,
                 ["elems"] = new JsonArray(

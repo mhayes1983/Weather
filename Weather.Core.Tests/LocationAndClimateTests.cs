@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using Weather.Core.Climate;
 using Weather.Core.Locations;
 
@@ -90,16 +92,70 @@ public class LocationAndClimateTests
     private const string DurhamJson =
         """{"meta":{"ll":[-70.0963,43.9996],"sids":["172048 2","USC00172048 6"],"name":"DURHAM","valid_daterange":[["1994-09-01","2026-12-09"],["1994-09-01","2026-12-09"],[],[]]},"data":["40","20","37","19"]}""";
 
-    private static async Task<string> ChooseAsync(params string[] stations)
+    private static async Task<string> ChooseAsync(params string[] stations) => (await SearchAsync(stations)).Name;
+
+    // Like ACIS, each search returns only the stations inside its bbox, so the search widens as it would.
+    private static async Task<(string Name, int Searches)> SearchAsync(params string[] stations)
     {
-        var http = StubHttp.Json(url => url.EndsWith("MultiStnData")
-            ? $$"""{"data":[{{string.Join(",", stations)}}]}"""
-            : """{"data":[["2026-12-10","40","24"]]}""");
+        var http = new StubHttp(request =>
+        {
+            var body = request.RequestUri!.AbsolutePath.EndsWith("MultiStnData")
+                ? $$"""{"data":[{{string.Join(",", stations.Where(station => InBox(station, request)))}}]}"""
+                : """{"data":[["2026-12-10","40","24"]]}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+        });
         var cache = new WeatherCache();
         var options = TestData.Options();
         var normals = new AcisClimateNormals(http, cache, new ClimateStations(http, cache, options), options);
         var day = new DateOnly(2026, 12, 10);
-        return (await normals.GetAsync(TestData.Topsham, day, day, default)).Station;
+        var name = (await normals.GetAsync(TestData.Topsham, day, day, default)).Station;
+        return (name, http.Requests.Count(request => request.RequestUri!.AbsolutePath.EndsWith("MultiStnData")));
+    }
+
+    private static bool InBox(string station, HttpRequestMessage request)
+    {
+        var bbox = JsonDocument.Parse(request.Content!.ReadAsStringAsync().Result).RootElement
+            .GetProperty("bbox").GetString()!.Split(',')
+            .Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+        var ll = JsonDocument.Parse(station).RootElement.GetProperty("meta").GetProperty("ll");
+        var (longitude, latitude) = (ll[0].GetDouble(), ll[1].GetDouble());
+        return longitude >= bbox[0] && latitude >= bbox[1] && longitude <= bbox[2] && latitude <= bbox[3];
+    }
+
+    // An official site about 39 miles due east of Topsham: 39 / 69 degrees of latitude, widened for longitude.
+    private static readonly string EastOfficialJson = string.Create(
+        CultureInfo.InvariantCulture,
+        $$"""{"meta":{"ll":[{{TestData.Topsham.Longitude + (39.0 / 69 / Math.Cos(TestData.Topsham.Latitude * Math.PI / 180))}},{{TestData.Topsham.Latitude}}],"sids":["99999 1"],"name":"EAST AIRPORT","valid_daterange":[["1940-01-01","2026-12-09"],["1940-01-01","2026-12-09"],[],[]]},"data":["41","25","40","24"]}""");
+
+    [Fact]
+    public async Task SearchesWiderForAnOfficialSiteDueEastWithinRange()
+    {
+        // Durham is in the first box. The airport is only in the second, which must reach 40 miles east
+        // even though a degree of longitude is about 50 miles here.
+        var (name, searches) = await SearchAsync(DurhamJson, EastOfficialJson);
+
+        Assert.Equal("EAST AIRPORT", name);
+        Assert.Equal(2, searches);
+    }
+
+    [Fact]
+    public async Task StopsWithTheNearestStationOnceTheSearchPassesFortyMiles()
+    {
+        var (name, searches) = await SearchAsync(DurhamJson);
+
+        Assert.Equal("DURHAM", name);
+        Assert.Equal(2, searches);
+    }
+
+    [Fact]
+    public async Task AnOfficialSiteInTheFirstBoxNeedsNoSecondSearch()
+    {
+        var (name, searches) = await SearchAsync(
+            DurhamJson,
+            """{"meta":{"ll":[-70.30443,43.64244],"sids":["14764 1"],"name":"PORTLAND JETPORT","valid_daterange":[["1940-11-07","2026-12-09"],["1940-11-07","2026-12-09"],[],[]]},"data":["41","25","40","24"]}""");
+
+        Assert.Equal("PORTLAND JETPORT", name);
+        Assert.Equal(1, searches);
     }
 
     [Fact]
