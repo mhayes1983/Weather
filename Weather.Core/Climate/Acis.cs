@@ -56,6 +56,12 @@ internal static class Acis
         return (latitudeDelta * latitudeDelta) + (longitudeDelta * longitudeDelta);
     }
 
+    // A degree of latitude is about 69 miles, close enough for choosing a nearby station.
+    public const double MilesPerDegree = 69;
+
+    public static double DistanceMiles(double latitude, double longitude, AcisStation station) =>
+        Math.Sqrt(DistanceSquared(latitude, longitude, station)) * MilesPerDegree;
+
     /// <summary>Runs <paramref name="fetch"/> with its own timeout, so a shared cache entry never inherits another caller's.</summary>
     public static async Task<T> WithTimeoutAsync<T>(TimeSpan timeout, Func<CancellationToken, Task<T>> fetch)
     {

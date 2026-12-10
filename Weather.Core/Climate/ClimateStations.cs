@@ -10,12 +10,17 @@ public sealed class NoClimateStationException() : Exception("No active climate s
 
 /// <summary>
 /// Chooses one ACIS station for a location, shared by the forecast table's averages and the almanac so they
-/// always agree. It's the nearest station that still reports, has kept records for at least
-/// <see cref="MinimumRecordYears"/> years and has normals, so a closed station such as Brunswick is never used.
+/// always agree. Every station must still report and have normals, so a closed station such as Brunswick
+/// is never used. The nearest official NWS climate site (see <see cref="IsOfficial"/>) within
+/// <see cref="OfficialMaxMiles"/> wins, because co-op sites can run colder or warmer than the records the
+/// NWS reports (Durham's December lows were 5° below Portland's). Without one, it's the nearest station
+/// with at least <see cref="MinimumRecordYears"/> years of records.
 /// </summary>
 public sealed class ClimateStations(IHttpClientFactory httpClientFactory, WeatherCache cache, IOptions<WeatherOptions> options)
 {
     public const int MinimumRecordYears = 30;
+    public const int OfficialRecordYears = 50;
+    public const double OfficialMaxMiles = 40;
 
     // Co-op observers can report a few days late, so a station this recent still counts as active.
     private const int ActiveWithinDays = 7;
@@ -44,6 +49,7 @@ public sealed class ClimateStations(IHttpClientFactory httpClientFactory, Weathe
     private async Task<AcisStation?> SearchAsync(double latitude, double longitude, DateOnly today, CancellationToken cancellationToken)
     {
         var yesterday = Acis.Date(today.AddDays(-1));
+        AcisStation? fallback = null;
         foreach (var radius in SearchRadiiDegrees)
         {
             var body = new JsonObject
@@ -62,19 +68,44 @@ public sealed class ClimateStations(IHttpClientFactory httpClientFactory, Weathe
             };
 
             using var document = await Acis.PostAsync(httpClientFactory, "MultiStnData", body, cancellationToken);
-            var nearest = document.RootElement.GetProperty("data").EnumerateArray()
+            var stations = document.RootElement.GetProperty("data").EnumerateArray()
                 .Where(station => IsSuitable(station, today))
-                .Select(Acis.ToStation)
+                .Select(station => (Station: Acis.ToStation(station), Official: IsOfficial(station, today)))
+                .ToList();
+
+            var official = stations
+                .Where(candidate => candidate.Official
+                    && Acis.DistanceMiles(latitude, longitude, candidate.Station) <= OfficialMaxMiles)
+                .Select(candidate => candidate.Station)
+                .MinBy(station => Acis.DistanceSquared(latitude, longitude, station));
+            if (official is not null)
+            {
+                return official;
+            }
+
+            // The smallest search with any suitable station holds the nearest one.
+            fallback ??= stations
+                .Select(candidate => candidate.Station)
                 .MinBy(station => Acis.DistanceSquared(latitude, longitude, station));
 
-            if (nearest is not null)
+            // Once the search reaches past OfficialMaxMiles, a wider one can't find an official site in range.
+            if (fallback is not null && radius * Acis.MilesPerDegree >= OfficialMaxMiles)
             {
-                return nearest;
+                return fallback;
             }
         }
 
-        return null;
+        return fallback;
     }
+
+    // An official NWS climate site is a first-order station, which has a WBAN ID (ACIS type 1), such as
+    // Portland Jetport. Its records must reach back OfficialRecordYears, which leaves out newer airport
+    // stations such as Wiscasset's.
+    internal static bool IsOfficial(JsonElement station, DateOnly today) =>
+        station.GetProperty("meta").TryGetProperty("sids", out var sids)
+        && sids.ValueKind == JsonValueKind.Array
+        && sids.EnumerateArray().Any(sid => sid.GetString() is { } text && text.EndsWith(" 1", StringComparison.Ordinal))
+        && HasRecords(station.GetProperty("meta"), today, OfficialRecordYears);
 
     // Normals come back in the data, and the measured highs' and lows' periods in valid_daterange.
     // Both normals are needed, so a station with only highs doesn't leave the lows unhighlighted.
@@ -83,13 +114,24 @@ public sealed class ClimateStations(IHttpClientFactory httpClientFactory, Weathe
         var meta = station.GetProperty("meta");
         var data = station.GetProperty("data");
         if (!meta.TryGetProperty("ll", out _)
-            || data.GetArrayLength() < 4 || !Acis.IsPresent(data[2]) || !Acis.IsPresent(data[3])
-            || !meta.TryGetProperty("valid_daterange", out var ranges) || ranges.ValueKind != JsonValueKind.Array)
+            || data.GetArrayLength() < 4 || !Acis.IsPresent(data[2]) || !Acis.IsPresent(data[3]))
         {
             return false;
         }
 
-        var startedBy = today.AddYears(-MinimumRecordYears);
+        return HasRecords(meta, today, MinimumRecordYears);
+    }
+
+    // The measured highs and lows (the first two valid_daterange entries) began at least `years` ago and
+    // ran within the last ActiveWithinDays.
+    private static bool HasRecords(JsonElement meta, DateOnly today, int years)
+    {
+        if (!meta.TryGetProperty("valid_daterange", out var ranges) || ranges.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var startedBy = today.AddYears(-years);
         var activeSince = today.AddDays(-ActiveWithinDays);
         return ranges.GetArrayLength() >= 2 && Enumerable.Range(0, 2).All(index =>
             ranges[index] is { ValueKind: JsonValueKind.Array } range && range.GetArrayLength() == 2
