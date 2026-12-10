@@ -1352,14 +1352,14 @@ a.daily-row:focus-visible {
 
 .wind-station {
     position: relative;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
 }
 
 .wind-station svg {
     display: block;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     overflow: visible;
     fill: var(--wind-colour);
     stroke: #fff;
@@ -1370,14 +1370,14 @@ a.daily-row:focus-visible {
 .wind-station span {
     position: absolute;
     top: 50%;
-    left: 19px;
+    left: 23px;
     transform: translateY(-50%);
     color: #1a1a1a;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
     line-height: 1;
     white-space: nowrap;
-    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff;
     font-variant-numeric: tabular-nums;
 }
 

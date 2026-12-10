@@ -46,7 +46,9 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 for the date. It opens on today, and its tabs switch to yesterday, which shows what was measured, or
                 tomorrow, which shows the forecast like today. The line under the table says how far that day's high
                 and low are above or below average. The average, record and actual come from the nearest
-                climate station that still reports and has at least 30 years of records, so they can differ from the
+                official National Weather Service climate site (an airport station with at least 50 years of records)
+                within 40 miles, or else the nearest climate station that still reports and has at least 30 years of
+                records, so they can differ from the
                 station's own readings. Temperature Forecast uses the same station for its averages. A dash means that
                 value isn't available, and amounts the station only reported as part of a several-day total aren't
                 shown as one day's. Each tab also shows that date's sunrise, sunset, hours of daylight, how much longer or

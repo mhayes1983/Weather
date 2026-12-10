@@ -82,9 +82,9 @@ function windMarker(report: WindReport, focusable: boolean) {
     tooltip.textContent = description;
 
     const marker = L.marker([report.lat, report.lon], {
-        icon: L.divIcon({ html: element, className: 'wind-marker', iconSize: [20, 20], iconAnchor: [10, 10] }),
+        icon: L.divIcon({ html: element, className: 'wind-marker', iconSize: [24, 24], iconAnchor: [12, 12] }),
         keyboard: focusable,
-    }).bindTooltip(tooltip, { direction: 'top', offset: [0, -8] });
+    }).bindTooltip(tooltip, { direction: 'top', offset: [0, -10] });
 
     // Leaflet makes a focusable marker a button, which needs a name.
     if (focusable) {

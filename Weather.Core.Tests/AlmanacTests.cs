@@ -15,7 +15,8 @@ public class AlmanacTests
 
     private const string NoStations = """{"data":[]}""";
 
-    // Only Durham reports, has 30 years of records and has normals.
+    // Durham is the nearest that reports, has 30 years of records and has normals. None is an official NWS
+    // site (no WBAN ID), so the farther co-op station loses to it.
     private const string Search = """
         {"data":[
           {"meta":{"ll":[-69.93,43.9],"sids":["14611 1"],"name":"BRUNSWICK","valid_daterange":[["1945-02-01","2010-01-31"],["1945-02-01","2010-01-31"],[],[]]},"data":["M","M","50","33"]},
@@ -23,7 +24,7 @@ public class AlmanacTests
           {"meta":{"ll":[-69.97,43.93],"sids":["NONORMAL 2"],"name":"NO NORMALS","valid_daterange":[["1900-01-01","2026-10-29"],["1900-01-01","2026-10-29"],[],[]]},"data":["67","43","M","M"]},
           {"meta":{"ll":[-69.966,43.929],"sids":["NORANGE 2"],"name":"NO PERIOD"},"data":["67","43","50","30"]},
           {"meta":{"ll":[-70.1,44.0],"sids":["172048 2"],"name":"DURHAM","valid_daterange":[["1994-09-01","2026-10-27"],["1994-09-01","2026-10-29"],[],[]]},"data":["73","41","50","30"]},
-          {"meta":{"ll":[-70.3,43.64],"sids":["14764 1"],"name":"PORTLAND JETPORT","valid_daterange":[["1940-11-07","2026-10-29"],["1940-11-07","2026-10-29"],[],[]]},"data":["66","54","52","34"]}
+          {"meta":{"ll":[-70.3,43.64],"sids":["176905 2"],"name":"FARTHER COOP","valid_daterange":[["1940-11-07","2026-10-29"],["1940-11-07","2026-10-29"],[],[]]},"data":["66","54","52","34"]}
         ]}
         """;
 
@@ -551,8 +552,9 @@ public class AlmanacTests
         var normals = await services.GetRequiredService<Climate.IClimateNormals>()
             .GetAsync(TestData.Topsham, Today, Tomorrow, default);
 
+        // Two searches, the second looking for an official site in range, and none from the averages.
         Assert.Equal("DURHAM", normals.Station);
-        Assert.Single(AcisBodies(http, "MultiStnData"));
+        Assert.Equal(2, AcisBodies(http, "MultiStnData").Count);
     }
 
     [Theory]

@@ -12,7 +12,7 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
 - Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
 - Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column
-- Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest climate station
+- Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest official NWS climate site, or else the nearest climate station
 - Storm Forecast: each source's snow, rain, strongest gust and snow depth for one storm's dates across several towns, with averages, timing, reports, alerts and an outage risk guide
 - Find a station by ZIP code or ID and keep it in that browser
 - Star a station to make it your default in that browser
@@ -106,7 +106,7 @@ The forecast and sun times come from [Open-Meteo](https://open-meteo.com/), writ
 
 ## Almanac
 
-Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow) with the normal and record from the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
+Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow) with the normal and record from the nearest official NWS climate site (an airport station with at least 50 years of records) within 40 miles, or else the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
 
 It also shows sunrise and sunset, hours of daylight, the change from the day before, and the total change since the last solstice (around June 21 or December 21). Sun times come from Open-Meteo, so they match the Daily Forecast, and the solstice total uses Open-Meteo's archive. Moon times and phase come from the U.S. Naval Observatory, and if it can't be reached only the moon is left out.
 
