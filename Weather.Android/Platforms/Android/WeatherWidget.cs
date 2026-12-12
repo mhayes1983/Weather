@@ -86,7 +86,7 @@ public sealed class WeatherWidget : AppWidgetProvider
         return views;
     }
 
-    private static string Degrees(double fahrenheit, bool celsius) =>
+    public static string Degrees(double fahrenheit, bool celsius) =>
         string.Create(CultureInfo.CurrentCulture, $"{Math.Round(celsius ? (fahrenheit - 32) * 5 / 9 : fahrenheit):0}°");
 
     /// <summary>The client's sky icon keys, from <c>WeatherConditions</c>, as emoji.</summary>

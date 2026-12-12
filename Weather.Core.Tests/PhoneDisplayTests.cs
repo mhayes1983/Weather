@@ -1,3 +1,4 @@
+using System.Globalization;
 using Weather.Core.Models;
 using Weather.Core.Phone;
 
@@ -150,5 +151,110 @@ public class PhoneDisplayTests
         var (_, next) = PhoneDisplay.NewAlerts(seen, [Alert("a", "Wind Advisory")]);
 
         Assert.Equal(["a"], next.Keys);
+    }
+
+    private static string Degrees(double fahrenheit) => $"{fahrenheit:0}°";
+
+    private static DailyForecastReport Day(string conditions, int? high, int? low, int? chance = null, double? rain = null, double? snow = null) =>
+        new("Home", SourceStatus.Ok, null, Today,
+            [new ForecastDay(Today, conditions, "clear", high, low, chance, rain, snow, null, null, null, null, null, false)]);
+
+    private static AlertReport Alerts(params string[] events) =>
+        new("Home", SourceStatus.Ok, null, events.Select((kind, index) => Alert($"a{index}", kind)).ToList());
+
+    [Fact]
+    public void MorningSummaryGivesSkyHighLowAndAlerts()
+    {
+        var (title, text) = PhoneDisplay.MorningSummary("Topsham, ME", Day("Sunny", 44, 27), Alerts(), Degrees);
+
+        Assert.Equal("Topsham, ME today", title);
+        Assert.Equal("Sunny, high 44°, low 27°. No alerts.", text);
+    }
+
+    [Fact]
+    public void MorningSummaryGivesSnowBeforeRain()
+    {
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Day("Snow", 30, 20, 90, 0.4, 3.5), Alerts("Winter Storm Warning", "Winter Storm Warning"), Degrees);
+
+        Assert.Equal("Snow, high 30°, low 20°. Snow about 3.5 in. Alerts: Winter Storm Warning.", text);
+    }
+
+    [Theory]
+    [InlineData(60, 0.25, "Rain, high 50°, low 40°. 60% chance of rain, about 0.25 in. No alerts.")]
+    [InlineData(60, null, "Rain, high 50°, low 40°. 60% chance of rain. No alerts.")]
+    [InlineData(20, 0.05, "Rain, high 50°, low 40°. No alerts.")]
+    public void MorningSummaryMentionsLikelyRainOnly(int chance, double? rain, string expected)
+    {
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Day("Rain", 50, 40, chance, rain), Alerts(), Degrees);
+
+        Assert.Equal(expected, text);
+    }
+
+    [Fact]
+    public void MorningSummarySaysWhatFailed()
+    {
+        var failed = new AlertReport("Home", SourceStatus.Error, "Timed out", []);
+
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Forecast(SourceStatus.Error, Today), failed, Degrees);
+
+        Assert.Equal("Today's forecast couldn't be loaded. Alerts couldn't be checked.", text);
+    }
+
+    [Fact]
+    public void MorningSummaryLeavesOutAMissingHigh()
+    {
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Day("Clear", null, 27), null, Degrees);
+
+        Assert.Equal("Clear, low 27°. Alerts couldn't be checked.", text);
+    }
+
+    private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+
+    [Theory]
+    [InlineData("2026-12-12T06:30:00-05:00", "07:00", 30)]
+    [InlineData("2026-12-12T07:00:00-05:00", "07:00", 24 * 60)]
+    [InlineData("2026-12-12T07:01:00-05:00", "07:00", 24 * 60 - 1)]
+    [InlineData("2026-12-12T23:50:00-05:00", "00:10", 20)]
+    // Clocks go forward at 2:00 on 14 March 2027 and back at 2:00 on 7 November 2027.
+    [InlineData("2027-03-13T07:00:00-05:00", "07:00", 23 * 60)]
+    [InlineData("2027-11-06T07:00:00-04:00", "07:00", 25 * 60)]
+    // 2:30 doesn't exist on the spring-forward day, so it comes at 3:30 daylight time.
+    [InlineData("2027-03-14T01:00:00-05:00", "02:30", 90)]
+    // 1:30 happens twice on the fall-back day; the first, daylight, one is used.
+    [InlineData("2027-11-07T01:00:00-04:00", "01:30", 30)]
+    public void MorningSummaryWaitsForTheNextTime(string now, string time, int minutes)
+    {
+        var wait = PhoneDisplay.UntilNext(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture), TimeOnly.Parse(time, CultureInfo.InvariantCulture), Eastern);
+
+        Assert.Equal(minutes, (int)Math.Round(wait.TotalMinutes));
+    }
+
+    [Theory]
+    [InlineData("Snow Showers", 0.05)]
+    [InlineData("Freezing Rain", null)]
+    public void MorningSummaryCallsWintryPrecipitationPrecipitation(string conditions, double? snow)
+    {
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Day(conditions, 30, 20, 60, 0.04, snow), Alerts(), Degrees);
+
+        Assert.Equal($"{conditions}, high 30°, low 20°. 60% chance of precipitation, about 0.04 in. No alerts.", text);
+    }
+
+    [Fact]
+    public void MorningSummaryUsesLastGoodDataForToday()
+    {
+        var lastGood = Day("Cloudy", 40, 30) with { Status = SourceStatus.Error, Message = "Showing last good data." };
+
+        var (_, text) = PhoneDisplay.MorningSummary("Home", lastGood, Alerts(), Degrees);
+
+        Assert.Equal("Cloudy, high 40°, low 30°. From an earlier forecast. No alerts.", text);
+    }
+
+    [Fact]
+    public void LastGoodDataWithoutTodayIsNoForecast()
+    {
+        var yesterdays = new DailyForecastReport("Home", SourceStatus.Error, "Showing last good data.", Today,
+            [new ForecastDay(Today.AddDays(1), "Cloudy", "cloudy", 40, 30, null, null, null, null, null, null, null, null, false)]);
+
+        Assert.Null(PhoneDisplay.TodayIn(yesterdays));
     }
 }

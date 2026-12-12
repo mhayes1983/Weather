@@ -243,10 +243,17 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             </p>
             <p>
                 The app's home screen widget shows your default station's temperature, sky, today's high and low and the time
-                of the reading, and opens the app when tapped. Turn on <strong>Alert notifications</strong> in Settings to be
-                told of each new National Weather Service alert for your default station. Both check every 15 minutes, or 30
-                for a Weather Underground station, and use your °F or °C setting. If a check fails, the widget keeps its last
-                temperature with the time it was read, and no notification is sent.
+                of the reading, and opens the app when tapped. The <strong>Phone</strong> section of Settings has three more,
+                all for your default station: <strong>Alert notifications</strong> tells you of each new National Weather
+                Service alert once, <strong>Temperature in status bar</strong> keeps the temperature in the status bar, and{' '}
+                <strong>Morning summary</strong> sends today's forecast and alerts around a time you choose. The widget,
+                alerts and status bar check every 15 minutes, or 30 for a Weather Underground station, and use your °F or °C
+                setting. If a check fails, they keep their last temperature with the time it was read, and no notification
+                is sent.
+            </p>
+            <p>
+                In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings
+                come fresh after a minute, while forecasts keep the copy the app already has for up to an hour.
             </p>
 
             <h2>Data sources</h2>

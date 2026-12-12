@@ -265,7 +265,15 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 `Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io keys and MET Norway's app name and contact, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
 
-A home screen widget shows the default station's temperature and sky, today's high and low and the time of the reading, and opens the app when tapped. **Alert notifications** in Settings posts each new NWS alert for the default station once. Both follow the default station, any name you give it and the °F/°C setting. While a widget is placed or alerts are on, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the widget's last values and their time, and posts nothing, so it never looks like "no alerts". Only those few values and the alert IDs already shown are kept, in the app's preferences.
+A home screen widget shows the default station's temperature and sky, today's high and low and the time of the reading, and opens the app when tapped. The **Phone** section of Settings has three switches, all off at first and all for the default station:
+
+- **Alert notifications** posts each new NWS alert once. An update of an alert already shown stays quiet, while an upgrade, such as a watch becoming a warning, notifies.
+- **Temperature in status bar** shows the temperature in the status bar as a silent notification, with today's high and low and the time read when pulled down.
+- **Morning summary** posts today's sky, high and low, any snow or likely precipitation, and the alerts, around a time you choose (7:00 at first).
+
+The widget, alerts and status bar follow the default station, any name you give it and the °F/°C setting. While any of them is in use, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the last values and their time, and posts nothing, so it never looks like "no alerts". The morning summary is its own daily job, timed in the phone's time zone so a clock change doesn't move it. A failed forecast or alert check is tried again about 3 and 9 minutes later, after the app's short cache of the failure has expired. After that it posts what it has: an earlier forecast for today if the app has one, saying so, and "Alerts couldn't be checked" rather than leaving alerts out. Only those few values, the alert IDs already shown and the three settings are kept, in the app's preferences.
+
+Pulling down from the top of the Station, Daily Forecast and Alerts pages loads them again. That gets any reading newer than a minute and checks alerts again after two minutes, but forecasts keep the copy the app already has (up to an hour), as they do on the site, so pulling doesn't spend extra calls on them. The Temperature and Storm Forecast tables don't take part, because reloading would drop what **Go** loaded.
 
 With the phone attached by USB:
 
@@ -364,10 +372,7 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 ### Android app
 
 - Notifications when station readings cross thresholds: frost, gusts, rain starting, lightning, leaks, low batteries (M)
-- Temperature in the status bar (S)
 - App shortcuts to Maps, Daily and Storm (S)
-- Pull to refresh (S)
-- Morning summary notification (S)
 - Use my location in setup to find the ZIP and nearest station (M)
 - Export and import settings, never keys (S–M)
 - Material You colours in the Auto theme (M)
