@@ -60,30 +60,31 @@ public static class StatusBarTemperature
     }
 
     /// <summary>
-    /// Android draws status bar icons from their alpha alone, so this is white text on a clear square, sized to
-    /// fill the width: "40°" and "-12°" both stay readable.
+    /// Android draws status bar icons from their alpha alone, in a fixed square, so this is white text on a clear
+    /// square, as large as fits. The size comes from the digits' own outline, not the font's line height, and a
+    /// condensed bold face lets two or three digits stand taller. The degree sign is left off unless the
+    /// temperature is one digit, because it widens the text and so shrinks it.
     /// </summary>
     private static Bitmap Icon(string text)
     {
         const int size = 128;
+        const float fill = 0.98f;
         var bitmap = Bitmap.CreateBitmap(size, size, Bitmap.Config.Argb8888!)!;
         using var canvas = new Canvas(bitmap);
-        using var paint = new Paint(PaintFlags.AntiAlias)
-        {
-            Color = Android.Graphics.Color.White,
-            TextAlign = Paint.Align.Center,
-        };
-        paint.SetTypeface(Typeface.Create(Typeface.SansSerif, TypefaceStyle.Bold));
+        using var paint = new Paint(PaintFlags.AntiAlias) { Color = Android.Graphics.Color.White };
+        paint.SetTypeface(Typeface.Create("sans-serif-condensed", TypefaceStyle.Bold));
 
-        // Without the degree sign, a three-character temperature would be too small to read.
-        var shown = text.Length > 3 ? text.TrimEnd('°') : text;
-        paint.TextSize = size;
-        var width = paint.MeasureText(shown);
-        paint.TextSize = Math.Min(size * 0.9f, size * size / width * 0.95f);
+        var shown = text.TrimEnd('°').Length > 1 ? text.TrimEnd('°') : text;
 
+        // Measure at a reference size, then scale so the outline fills the square's width or height.
         var bounds = new Rect();
+        paint.TextSize = size;
         paint.GetTextBounds(shown, 0, shown.Length, bounds);
-        canvas.DrawText(shown, size / 2f, (size + bounds.Height()) / 2f, paint);
+        paint.TextSize = size * Math.Min(size * fill / bounds.Width(), size * fill / bounds.Height());
+
+        // Draw from the measured outline at the final size, so it's centred however the font sits on its baseline.
+        paint.GetTextBounds(shown, 0, shown.Length, bounds);
+        canvas.DrawText(shown, (size - bounds.Width()) / 2f - bounds.Left, (size - bounds.Height()) / 2f - bounds.Top, paint);
         return bitmap;
     }
 
