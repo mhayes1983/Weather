@@ -18,6 +18,8 @@ public sealed class WeatherOptions
 
     /// <summary>A week of Ambient Weather history is about 7 calls at one a second, so it gets longer than other sources.</summary>
     public int WeekHistoryTimeoutSeconds { get; set; } = 60;
+
+    public RateLimitOptions RateLimits { get; set; } = new();
     public string UserAgent { get; set; } = "WeatherTable/1.0 (personal forecast comparison)";
     public KeyedSourceOptions WeatherUnderground { get; set; } = new() { ForecastDays = 5, CacheMinutes = 60 };
 
@@ -130,6 +132,23 @@ public sealed class AmbientStationOptions
     public string? Zip { get; set; }
     public bool Hidden { get; set; }
     public bool Home { get; set; }
+}
+
+/// <summary>
+/// The site's per-client limits on what spends the shared Weather Underground quota (<see cref="Station.LookupLimiter"/>).
+/// Over a limit, the server answers 429 with Retry-After. The app has no limits, because the phone serves only itself.
+/// </summary>
+public sealed class RateLimitOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>A lookup can make up to 11 calls, so this allows at most about 110 an hour per client.</summary>
+    public int LookupsPerWindow { get; set; } = 10;
+
+    /// <summary>Looked-up Weather Underground stations a client may open per window, each counted once.</summary>
+    public int NewStationsPerWindow { get; set; } = 30;
+
+    public int WindowMinutes { get; set; } = 60;
 }
 
 public sealed class MetNorwayOptions

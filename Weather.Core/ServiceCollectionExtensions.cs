@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AmbientCatalog>();
         AddHomeStation(services, configuration.Get<WeatherOptions>() ?? new WeatherOptions());
         services.AddSingleton<StationDirectory>();
+        services.AddSingleton<LookupLimiter>();
         services.AddSingleton<StationLookup>();
         services.AddSingleton<StationService>();
         services.AddSingleton<StationLocator>();

@@ -85,6 +85,10 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li>To add one, enter a ZIP code or Weather Underground station ID under <strong>Find a station</strong>. A ZIP finds the nearest station that is reporting.</li>
                 <li>Or enter a ZIP code and press <strong>Use Open-Meteo for this ZIP</strong>. This shows modelled estimates for that area rather than readings from a station.</li>
                 <li>Added stations stay in your list, which holds up to 20. Select one and press <strong>✕</strong> to remove it.</li>
+                <li>
+                    To share Weather Underground's limits fairly, the site allows 10 lookups and 30 new stations an hour from
+                    each address. A station you've opened keeps working, and the page says how long to wait.
+                </li>
                 <li>Press the <strong>star</strong> to make the selected station your default, so every page starts there.</li>
             </ul>
 

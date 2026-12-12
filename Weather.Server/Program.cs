@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Weather.Core;
+using Weather.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
+
+// Before the controllers, so a refused request never reaches Weather Underground.
+app.UseLookupLimits();
 
 app.MapControllers();
 
