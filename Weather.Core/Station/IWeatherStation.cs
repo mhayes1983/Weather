@@ -48,7 +48,7 @@ public interface IWeatherStation
     bool WeekHistoryExtendsRecent => false;
 
     /// <summary>
-    /// The last 7 days, oldest first. Only called when <see cref="HasWeekHistory"/> is true.
+    /// At least the last 7 days, oldest first (Ambient Weather's reaches 8.5 for the accuracy card). Only called when <see cref="HasWeekHistory"/> is true.
     /// <paramref name="recent"/> is the page's own fresh history, or empty, so a station that pages
     /// back can start where it ends rather than fetch it again.
     /// </summary>

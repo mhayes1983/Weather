@@ -49,6 +49,8 @@ The Storm Forecast page also uses WAPI ([WeatherAPI.com](https://www.weatherapi.
 
 Normal lows and highs, and the almanac's records, come from [ACIS](https://www.rcc-acis.org/). Moon data comes from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api), tides from [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/), and ZIP codes are looked up with [Zippopotam](https://www.zippopotam.us/). None of them need a key.
 
+The Temperature Forecast's "How the models have done" card uses Open-Meteo's [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api), which keeps each model's past forecasts, so it needs no key and nothing is stored here.
+
 Cells stay blank past the end of a source's range. The NCM columns only appear for Maine ZIP codes. If a source fails, its column shows an error and the rest of the table still loads.
 
 ## Getting started
@@ -267,7 +269,7 @@ Returns the NWS Area Forecast Discussion for the station's forecast office, or n
 
 `GET /api/accuracy?station=KMESCARB113`
 
-Returns how each Open-Meteo model's morning lows and afternoon highs, forecast 1 to 3 and 4 to 7 days ahead, compared with the station's readings over the last 7 whole days: the mean error in °F and its bias (above 0 is warm). It uses Open-Meteo's Previous Runs API and the station's 7-day history, so a modelled station or one without a week of history returns an error status. It returns 404 for a badly formed station ID.
+Returns how each Open-Meteo model's morning lows and afternoon highs, forecast 1 to 3 and 4 to 7 days ahead, compared with the station's readings, taken once an hour, over up to the last 7 whole days: the mean error in °F and its bias (above 0 is warm). `dates` lists the days scored. Weather Underground's history reaches back only 7 days, so its oldest day is often left out. It uses Open-Meteo's Previous Runs API and the station's history, so a modelled station or one without a week of history returns an error status. It returns 404 for a badly formed station ID.
 
 `GET /api/almanac?station=KMESCARB113`
 

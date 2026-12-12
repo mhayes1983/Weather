@@ -11,10 +11,12 @@ public sealed class AmbientWeatherStation : IWeatherStation
 
     private const int HistoryPoints = 288;
     private static readonly TimeSpan HistoryWindow = TimeSpan.FromHours(24);
-    private static readonly TimeSpan WeekWindow = TimeSpan.FromDays(7);
+    // The chart shows 7 days, but the accuracy card's oldest morning low starts at 7pm the evening
+    // before its date, up to 8 days and 5 hours back, so the week reaches a little further.
+    private static readonly TimeSpan WeekWindow = TimeSpan.FromDays(8.5);
 
-    // A week is 7 full pages; the spare covers records repeated at page edges.
-    private const int MaxWeekPages = 9;
+    // 8.5 days is 9 pages after the cached day; the spare covers records repeated at page edges.
+    private const int MaxWeekPages = 10;
     private static readonly TimeSpan RecordStep = TimeSpan.FromMinutes(5);
 
     private readonly AmbientCatalog _catalog;

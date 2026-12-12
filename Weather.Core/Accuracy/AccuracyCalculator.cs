@@ -13,6 +13,17 @@ public static class AccuracyCalculator
     public const int Leads = 7;
     public const int NearLeads = 3;
 
+    /// <summary>
+    /// How far back the station's history must reach: the oldest date's low starts at 7pm the
+    /// evening before it, up to 8 days and 5 hours ago.
+    /// </summary>
+    public static readonly TimeSpan HistoryReach = TimeSpan.FromDays(8.5);
+
+    // The forecast is one value an hour, so the station is read once an hour too, at the reading
+    // nearest the hour. Taking every 5-minute reading would widen its range between the hours and
+    // make an exact forecast look cold on highs and warm on lows.
+    private static readonly TimeSpan SampleTolerance = TimeSpan.FromMinutes(30);
+
     // The same windows as the forecast tables: 9am to 7pm for the high, 7pm the evening before to 9am for the low.
     private const int HighStartHour = 9;
     private const int HighHours = 10;
@@ -26,11 +37,9 @@ public static class AccuracyCalculator
         DateTimeOffset now)
     {
         var zone = Zone(root);
+        var responseOffset = TimeSpan.FromSeconds(root.TryGetProperty("utc_offset_seconds", out var seconds) ? seconds.GetInt32() : 0);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        var readings = measured
-            .Where(point => point.TemperatureF is not null)
-            .Select(point => (Time: TimeZoneInfo.ConvertTime(point.Time, zone).DateTime, Value: point.TemperatureF!.Value))
-            .ToList();
+        var readings = HourlySamples(measured, zone);
 
         // Only whole days that have passed, so every high and low is complete.
         var dates = Enumerable.Range(1, Leads).Select(back => today.AddDays(-back)).Reverse().ToList();
@@ -40,8 +49,12 @@ public static class AccuracyCalculator
         var scored = dates.Where(date => observed[date].Low is not null || observed[date].High is not null).ToList();
 
         var hourly = root.GetProperty("hourly");
+        // Open-Meteo gives every hour today's UTC offset, so hours before a clock change are an hour
+        // out until they're read with that offset and put back in the zone.
         var times = hourly.GetProperty("time").EnumerateArray()
-            .Select(time => DateTime.ParseExact(time.GetString()!, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture))
+            .Select(time => TimeZoneInfo.ConvertTime(
+                new DateTimeOffset(DateTime.ParseExact(time.GetString()!, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture), responseOffset),
+                zone).DateTime)
             .ToList();
 
         var results = new List<ModelAccuracy>();
@@ -117,18 +130,46 @@ public static class AccuracyCalculator
             : null;
     }
 
-    // The station needs a reading in every hour but one, so an outage doesn't hide the real low or high.
+    // The station needs a sample in every hour but one, so an outage doesn't hide the real low or high.
     private static double? MeasuredExtreme(
-        List<(DateTime Time, double Value)> readings,
+        Dictionary<DateTime, double> samples,
         DateTime start,
         int hours,
         Func<IEnumerable<double>, double> pick)
     {
-        var end = start.AddHours(hours);
-        var window = readings.Where(reading => reading.Time >= start && reading.Time < end).ToList();
-        var coveredHours = window.Select(reading => (int)(reading.Time - start).TotalHours).Distinct().Count();
+        var window = Enumerable.Range(0, hours)
+            .Select(hour => start.AddHours(hour))
+            .Where(samples.ContainsKey)
+            .Select(time => samples[time])
+            .ToList();
 
-        return coveredHours >= hours - 1 ? pick(window.Select(reading => reading.Value)) : null;
+        return window.Count >= hours - 1 ? pick(window) : null;
+    }
+
+    // Each local hour gets the reading nearest it, within half an hour either side.
+    private static Dictionary<DateTime, double> HourlySamples(IReadOnlyList<StationHistoryPoint> measured, TimeZoneInfo zone)
+    {
+        var samples = new Dictionary<DateTime, (TimeSpan Distance, double Value)>();
+        foreach (var point in measured)
+        {
+            if (point.TemperatureF is not { } value)
+            {
+                continue;
+            }
+
+            var local = TimeZoneInfo.ConvertTime(point.Time, zone).DateTime;
+            var hour = new DateTime(local.Year, local.Month, local.Day, local.Hour, 0, 0);
+            foreach (var candidate in new[] { hour, hour.AddHours(1) })
+            {
+                var distance = (local - candidate).Duration();
+                if (distance <= SampleTolerance && (!samples.TryGetValue(candidate, out var best) || distance < best.Distance))
+                {
+                    samples[candidate] = (distance, value);
+                }
+            }
+        }
+
+        return samples.ToDictionary(sample => sample.Key, sample => sample.Value.Value);
     }
 
     private static TimeZoneInfo Zone(JsonElement root)

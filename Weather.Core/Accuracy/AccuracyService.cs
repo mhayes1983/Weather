@@ -60,27 +60,29 @@ public sealed class AccuracyService(
             return Unavailable(station, SourceStatus.Error, $"{station.Source} doesn't give a week of history for this station.");
         }
 
-        var week = await stations.GetWeekHistoryAsync(station.Id);
+        var week = await stations.GetWeekHistoryAsync(station.Id, AccuracyCalculator.HistoryReach);
         if (week is null || week.Status != StationStatus.Ok)
         {
             return Unavailable(station, SourceStatus.Error, $"The station's history couldn't be loaded. {week?.Message}".Trim());
         }
 
-        string runs;
+        IReadOnlyList<DateOnly> dates;
+        IReadOnlyList<ModelAccuracy> scored;
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
             var location = await locator.GetAsync(station, timeout.Token);
-            runs = await GetRunsAsync(location, timeout.Token);
+            var runs = await GetRunsAsync(location, timeout.Token);
+
+            // An unexpected response is a failure like any other, not a server error.
+            using var document = JsonDocument.Parse(runs);
+            (dates, scored) = AccuracyCalculator.Score(document.RootElement, models.Items, week.History, timeProvider.GetUtcNow());
         }
         catch (Exception exception)
         {
             logger.LogWarning("Accuracy for station {Id} failed: {Error}", station.Id, exception.GetType().Name);
             return Unavailable(station, SourceStatus.Error, SourceFailure.Describe(exception));
         }
-
-        using var document = JsonDocument.Parse(runs);
-        var (dates, scored) = AccuracyCalculator.Score(document.RootElement, models.Items, week.History, timeProvider.GetUtcNow());
 
         // Last good station history is still a fair comparison, but the page should say it's older.
         return new AccuracyReport(station.Name, SourceStatus.Ok, week.Message, dates, scored);

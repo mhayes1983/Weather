@@ -12,6 +12,8 @@ public sealed class StationService(
     StationSky skies,
     ILogger<StationService> logger)
 {
+    private static readonly TimeSpan ChartWeek = TimeSpan.FromDays(7);
+
     private static readonly TimeSpan LastGoodDuration = TimeSpan.FromHours(24);
 
     public Task<IReadOnlyList<StationSummary>> GetStationsAsync(CancellationToken cancellationToken = default) => directory.GetStationsAsync(cancellationToken);
@@ -68,7 +70,8 @@ public sealed class StationService(
     }
 
     /// <summary>Returns null when the ID is badly formed.</summary>
-    public async Task<StationWeekHistory?> GetWeekHistoryAsync(string? id = null)
+    /// <summary>The chart's 7 days. Pass a longer <paramref name="reach"/> for whatever more the station gave.</summary>
+    public async Task<StationWeekHistory?> GetWeekHistoryAsync(string? id = null, TimeSpan? reach = null)
     {
         var station = await directory.FindAsync(id);
         if (station is null)
@@ -104,11 +107,12 @@ public sealed class StationService(
             token => station.GetWeekHistoryAsync(latest, token),
             TimeSpan.FromSeconds(options.Value.WeekHistoryTimeoutSeconds));
 
+        var since = now - (reach ?? ChartWeek);
         return new StationWeekHistory(
             week.Value is null ? StationStatus.Error : StationStatus.Ok,
             week.Message,
             now,
-            week.Value ?? [],
+            week.Value?.Where(point => point.Time > since).ToList() ?? [],
             station.WeekHistoryMaxGapMinutes);
     }
 
