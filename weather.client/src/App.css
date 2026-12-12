@@ -1355,9 +1355,28 @@ a.daily-row:focus-visible {
     gap: 8px;
 }
 
+.radar-mode-groups {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+
 .radar-modes {
     flex-wrap: wrap;
-    margin-top: 16px;
+    align-items: center;
+}
+
+.radar-mode-title {
+    min-width: 5.5em;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+@media (max-width: 720px) {
+    .radar-mode-title {
+        flex-basis: 100%;
+    }
 }
 
 .radar-modes button[aria-pressed='true'] {

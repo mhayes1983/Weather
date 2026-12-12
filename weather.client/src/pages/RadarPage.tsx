@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-    arcgisTileUrl, fetchRadarTimes, fetchTemperatureLegend, legendUrl, mapModes,
-    type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type TemperatureLegendStep,
+    arcgisImageTileUrl, arcgisTileUrl, fetchRadarTimes, fetchSwatches, fetchTemperatureLegend, hasActiveTropicalStorm, legendUrl,
+    mapModes, type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type Swatch, type TemperatureLegendStep,
 } from '../api/radar';
 import { imageVersion, keepLayer, mapLayerKey, selectFrames } from '../api/radarFrames';
 import {
@@ -39,6 +39,12 @@ function createLayer(mode: MapMode, time: string | undefined, version: number): 
         const layer = L.tileLayer('', { opacity: 0, attribution: mode.attribution, zIndex: 2 });
         layer.getTileUrl = coords =>
             arcgisTileUrl(mode.service, mode.layer, coords.x, coords.y, coords.z, version);
+        return layer;
+    }
+
+    if (mode.kind === 'arcgisImage') {
+        const layer = L.tileLayer('', { opacity: 0, attribution: mode.attribution, zIndex: 2 });
+        layer.getTileUrl = coords => arcgisImageTileUrl(mode, coords.x, coords.y, coords.z, version);
         return layer;
     }
 
@@ -122,6 +128,8 @@ function RadarPage({ unit }: RadarPageProps) {
     const [windFailed, setWindFailed] = useState(false);
     const [windIncomplete, setWindIncomplete] = useState(false);
     const windGroup = useRef<L.LayerGroup>(null);
+    // Modes offered only while active, such as hurricanes, once a check has found them.
+    const [activeModes, setActiveModes] = useState<MapModeId[]>([]);
 
     const mode = mapModes.find(candidate => candidate.id === modeId)!;
 
@@ -130,6 +138,20 @@ function RadarPage({ unit }: RadarPageProps) {
     const current = selected && frames.includes(selected) ? selected : newest;
     const key = mapLayerKey(mode.id, current, mode.animated ? undefined : staticVersion);
     const tilesFailed = failedTiles.some(failed => failed.key === shown || failed.key === overlayKey(mode));
+
+    // One small call when the page opens: hurricanes are offered only while NHC has a cone.
+    useEffect(() => {
+        const controller = new AbortController();
+        hasActiveTropicalStorm(controller.signal)
+            .then(active => setActiveModes(active ? ['tropical'] : []))
+            .catch(() => {
+                // Without the check the mode stays hidden, as it would with no storms.
+            });
+
+        return () => controller.abort();
+    }, []);
+
+    const offered = mapModes.filter(candidate => !candidate.onlyWhenActive || activeModes.includes(candidate.id));
 
     useEffect(() => {
         const loadedLayers = layers.current;
@@ -474,15 +496,20 @@ function RadarPage({ unit }: RadarPageProps) {
                 <p className="location">{mode.label} · {timeLabel()}</p>
             </header>
 
-            <div className="radar-buttons radar-modes" role="group" aria-label="Map type">
-                {mapModes.map(candidate =>
-                    <button
-                        key={candidate.id}
-                        type="button"
-                        aria-pressed={candidate.id === modeId}
-                        onClick={() => handleMode(candidate.id)}>
-                        {candidate.label}
-                    </button>
+            <div className="radar-mode-groups">
+                {([['now', 'Now'], ['outlook', 'Outlooks']] as const).map(([group, title]) =>
+                    <div key={group} className="radar-buttons radar-modes" role="group" aria-label={`${title} maps`}>
+                        <span className="radar-mode-title" aria-hidden="true">{title}</span>
+                        {offered.filter(candidate => candidate.group === group).map(candidate =>
+                            <button
+                                key={candidate.id}
+                                type="button"
+                                aria-pressed={candidate.id === modeId}
+                                onClick={() => handleMode(candidate.id)}>
+                                {candidate.label}
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -554,6 +581,10 @@ function Legend({ mode, unit }: { mode: MapMode; unit: Unit }) {
         return <KeyedLegend mode={mode} entries={mode.legendKey} />;
     }
 
+    if (mode.swatches) {
+        return <SwatchLegend mode={mode} />;
+    }
+
     if (mode.scale) {
         return <ScaleLegend label={mode.label} scale={mode.scale} />;
     }
@@ -617,6 +648,48 @@ function KeyedLegend({ mode, entries }: { mode: MapMode; entries: LegendKeyEntry
                     : 'Point at or tap a colour to see what it means.'}
             </p>
         </div>
+    );
+}
+
+// The service's own legend swatches, labelled. A failed load only drops the key: the
+// note still says what the map shows.
+function SwatchLegend({ mode }: { mode: MapMode }) {
+    const [swatches, setSwatches] = useState<Swatch[]>();
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchSwatches(mode, controller.signal)
+            .then(setSwatches)
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setFailed(true);
+                }
+            });
+
+        return () => controller.abort();
+    }, [mode]);
+
+    if (failed) {
+        return <p className="error">The {mode.label.toLowerCase()} key couldn't be loaded.</p>;
+    }
+
+    if (!swatches) {
+        return null;
+    }
+
+    return (
+        <figure className="wind-legend" aria-label={`${mode.label} key`}>
+            <figcaption>{mode.swatches!.caption}</figcaption>
+            <ul>
+                {swatches.map(swatch =>
+                    <li key={swatch.label}>
+                        <img className="wind-legend-swatch" src={swatch.image} alt="" />
+                        {swatch.label}
+                    </li>
+                )}
+            </ul>
+        </figure>
     );
 }
 
