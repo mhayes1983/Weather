@@ -950,7 +950,7 @@ public class SnowTests
         var service = Service(
         [
             new FakeSnowSource("down", () => throw new HttpRequestException("Busy", null, HttpStatusCode.TooManyRequests)),
-            new FakeSnowSource("keyless", SnowResult.NeedsKey, [StormViews.Snow, StormViews.Rain]),
+            new FakeSnowSource("keyless", () => SnowResult.NeedsKey(), [StormViews.Snow, StormViews.Rain]),
         ]);
         var (request, _) = service.Parse(null, "2026-10-30", "2026-10-30");
 
@@ -961,6 +961,24 @@ public class SnowTests
         Assert.Equal([StormViews.Snow, StormViews.Rain, StormViews.Wind, StormViews.Depth], table.Sources[0].Views);
         Assert.Equal([StormViews.Snow, StormViews.Rain], table.Sources[1].Views);
         Assert.Equal(SourceStatus.Error, table.WindCells![0].Status);
+    }
+
+    [Fact]
+    public async Task ASourceWithoutSnowIsLeftOutOfTheSnowView()
+    {
+        var service = Service(
+        [
+            new FakeSnowSource(
+                "rain-only",
+                () => SnowResult.Ok([], TestData.Now, liquid: [new SnowPeriod(Midnight, Midnight.AddHours(6), 0.4, 0.4)]),
+                [StormViews.Rain]),
+        ]);
+        var (request, _) = service.Parse(null, "2026-10-30", "2026-10-30");
+
+        var table = await service.GetAsync(request!);
+
+        Assert.Equal([StormViews.Rain], table.Sources[0].Views);
+        Assert.Equal(0.4, table.RainCells![0].HighInches);
     }
 
     [Fact]

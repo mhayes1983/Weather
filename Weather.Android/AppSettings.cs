@@ -29,6 +29,10 @@ public sealed record SetupState(
     bool HasAmbientWeather,
     bool HasWeatherApi,
     bool HasAirNow,
+    bool HasMetNorway,
+    bool HasPirateWeather,
+    bool HasVisualCrossing,
+    bool HasTomorrowIo,
     List<SetupStation> Stations,
     string AppVersion,
     List<SetupAmbientAccount> AmbientAccounts,
@@ -48,6 +52,10 @@ public sealed record SetupRequest(
     string? WeatherUndergroundKey,
     string? WeatherApiKey,
     string? AirNowKey,
+    string? MetNorwayUserAgent,
+    string? PirateWeatherKey,
+    string? VisualCrossingKey,
+    string? TomorrowIoKey,
     List<string> StationIds,
     List<SetupAmbientKeys> AmbientAccounts,
     List<AmbientStationSetting> AmbientStations);
@@ -70,6 +78,12 @@ public sealed class SettingsStore
     public const string AmbientApplicationKey = "ambient-application-key";
     public const string WeatherApiKey = "weatherapi-key";
     public const string AirNowKey = "airnow-key";
+
+    /// <summary>Not a key, but it holds a contact, so it's kept with them and never sent to the client.</summary>
+    public const string MetNorwayUserAgent = "metno-user-agent";
+    public const string PirateWeatherKey = "pirateweather-key";
+    public const string VisualCrossingKey = "visualcrossing-key";
+    public const string TomorrowIoKey = "tomorrowio-key";
 
     /// <summary>The first Ambient Weather account, whose keys keep the names they had before there were several.</summary>
     public const string PrimaryAmbientAccount = "primary";

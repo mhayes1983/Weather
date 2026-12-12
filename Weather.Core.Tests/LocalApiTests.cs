@@ -366,7 +366,22 @@ public class LocalApiTests
         Assert.Equal(expected, await check.CheckAmbientWeatherAsync("a key", "another"));
         Assert.Equal(expected, await check.CheckWeatherApiAsync("a key"));
         Assert.Equal(expected, await check.CheckAirNowAsync("a key"));
+        Assert.Equal(expected, await check.CheckPirateWeatherAsync("a key"));
+        Assert.Equal(expected, await check.CheckVisualCrossingAsync("a key"));
+        Assert.Equal(expected, await check.CheckTomorrowIoAsync("a key"));
+        Assert.Equal(expected, await check.CheckMetNorwayAsync("TestApp/1.0 test@example.com"));
         Assert.Contains("apiKey=a%20key", http.Requests[0].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task MetNorwaysCheckSendsTheTypedUserAgent()
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await new KeyCheck(http, TestData.Options()).CheckMetNorwayAsync("TestApp/1.0 test@example.com");
+
+        Assert.Equal("TestApp/1.0 test@example.com", string.Join(' ', http.Requests[0].Headers.GetValues("User-Agent")));
+        Assert.Contains("lat=43.9281&lon=-69.9656", http.Requests[0].RequestUri!.Query);
     }
 
     [Fact]

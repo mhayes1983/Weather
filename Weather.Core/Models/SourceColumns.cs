@@ -28,12 +28,16 @@ public static class SourceColumns
     public static readonly ColumnDescriptor Nws = new("nws", "NWS");
     public static readonly ColumnDescriptor WeatherUnderground = new("wu", "WU");
     public static readonly ColumnDescriptor WeatherApi = new("weatherapi", "WAPI");
+    public static readonly ColumnDescriptor MetNorway = new("metno", "MET");
+    public static readonly ColumnDescriptor PirateWeather = new("pirate", "PW");
+    public static readonly ColumnDescriptor VisualCrossing = new("visualcrossing", "VC");
+    public static readonly ColumnDescriptor TomorrowIo = new("tomorrow", "TMRW");
     public static readonly ColumnDescriptor NewsCenterMaineCoastal = new("ncm-coastal", "NCM-C");
     public static readonly ColumnDescriptor NewsCenterMaineInland = new("ncm-inland", "NCM-I");
 
     public static IReadOnlyList<ColumnDescriptor> All { get; } =
     [
         Ecmwf, EcmwfAifs, Gfs, Nbm, Hrrr, Gem, Hrdps, Icon, Ukmo, Jma, MeteoFrance, Cma, WeatherNext,
-        Nws, WeatherUnderground, WeatherApi, NewsCenterMaineCoastal, NewsCenterMaineInland,
+        Nws, WeatherUnderground, WeatherApi, MetNorway, PirateWeather, VisualCrossing, TomorrowIo, NewsCenterMaineCoastal, NewsCenterMaineInland,
     ];
 }

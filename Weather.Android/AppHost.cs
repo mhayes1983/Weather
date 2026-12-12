@@ -33,6 +33,10 @@ public sealed class AppHost(SettingsStore store)
             ["WeatherUnderground:ApiKey"] = weatherUnderground,
             ["WeatherApi:ApiKey"] = weatherApi,
             ["AirNow:ApiKey"] = airNow,
+            ["MetNorway:UserAgent"] = await store.GetKeyAsync(SettingsStore.MetNorwayUserAgent),
+            ["PirateWeather:ApiKey"] = await store.GetKeyAsync(SettingsStore.PirateWeatherKey),
+            ["VisualCrossing:ApiKey"] = await store.GetKeyAsync(SettingsStore.VisualCrossingKey),
+            ["TomorrowIo:ApiKey"] = await store.GetKeyAsync(SettingsStore.TomorrowIoKey),
         };
 
         var hasAmbient = await AddAmbientAsync(overrides, settings);

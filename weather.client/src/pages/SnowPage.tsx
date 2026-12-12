@@ -621,7 +621,10 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
 
             <footer className="attribution">
                 Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
-                the National Weather Service, The Weather Company and <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a>.
+                the National Weather Service, The Weather Company, <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a>,{' '}
+                <a href="https://www.met.no/en">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://pirateweather.net/">Pirate Weather</a>{' '}
+                and <a href="https://www.tomorrow.io/">Tomorrow.io</a>. Weather data provided
+                by <a href="https://www.visualcrossing.com/">Visual Crossing Weather</a>.
                 Storm reports from the <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>
             </footer>
         </main>

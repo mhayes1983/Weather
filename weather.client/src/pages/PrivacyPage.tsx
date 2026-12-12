@@ -59,6 +59,9 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 <li>Zippopotam.us: ZIP code locations</li>
                 <li>NewsCenter Maine: Maine forecasts</li>
                 <li>WeatherAPI.com: snow, rain and wind forecasts</li>
+                <li>MET Norway: forecasts, only when an app name and contact is set. It's sent the location and that name and contact</li>
+                <li>Pirate Weather and Tomorrow.io: forecasts, only when their keys are set</li>
+                <li>Visual Crossing: forecasts, with or without a key</li>
                 <li>Iowa Environmental Mesonet: snow and rain totals and wind gusts reported to the National Weather Service. It's sent a state and dates, not a ZIP code</li>
             </ul>
 
@@ -73,7 +76,8 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
             <h2>The Android app</h2>
             <p>
                 The Android app has no server. It runs on your phone and contacts the data sources above directly, so they can
-                see your IP address, and it uses any Weather Underground, Ambient Weather, WeatherAPI.com and AirNow keys you enter. It also calls NOAA
+                see your IP address, and it uses any Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io
+                keys you enter, and the app name and contact you give MET Norway. It also calls NOAA
                 and OpenStreetMap for radar, as a browser does.
             </p>
             <ul>
