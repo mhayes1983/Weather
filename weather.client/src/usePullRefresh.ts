@@ -25,7 +25,8 @@ export interface PullState {
 
 /**
  * The app's pull to refresh: a drag down from the top of the page past the threshold calls
- * <paramref name="onRefresh"/>. It never uses the WebView's own reload, which would restart the app.
+ * <paramref name="onRefresh"/>. It never uses the WebView's own reload, which would restart the app. The page
+ * loads again through the app's caches, so readings are at most a minute old while forecasts keep their copy.
  */
 export function usePullRefresh(enabled: boolean, onRefresh: () => void): PullState {
     const [state, setState] = useState<PullState>({ distance: 0, refreshing: false });
@@ -88,7 +89,10 @@ export function usePullRefresh(enabled: boolean, onRefresh: () => void): PullSta
         document.addEventListener('touchend', handleEnd);
         document.addEventListener('touchcancel', handleCancel);
         return () => {
+            // Leaving a page mid-refresh cancels the timer that would hide "Refreshing…", so hide it now.
             window.clearTimeout(timer);
+            start.current = null;
+            setState({ distance: 0, refreshing: false });
             document.removeEventListener('touchstart', handleStart);
             document.removeEventListener('touchmove', handleMove);
             document.removeEventListener('touchend', handleEnd);

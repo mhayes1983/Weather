@@ -252,7 +252,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 is sent.
             </p>
             <p>
-                In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to reload them.
+                In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings
+                come fresh after a minute, while forecasts keep the copy the app already has for up to an hour.
             </p>
 
             <h2>Data sources</h2>

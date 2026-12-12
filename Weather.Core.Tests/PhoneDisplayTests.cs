@@ -208,15 +208,53 @@ public class PhoneDisplayTests
         Assert.Equal("Clear, low 27°. Alerts couldn't be checked.", text);
     }
 
+    private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+
     [Theory]
-    [InlineData("2026-12-12T06:30:00", "07:00", 30)]
-    [InlineData("2026-12-12T07:00:00", "07:00", 24 * 60)]
-    [InlineData("2026-12-12T07:01:00", "07:00", 24 * 60 - 1)]
-    [InlineData("2026-12-12T23:50:00", "00:10", 20)]
+    [InlineData("2026-12-12T06:30:00-05:00", "07:00", 30)]
+    [InlineData("2026-12-12T07:00:00-05:00", "07:00", 24 * 60)]
+    [InlineData("2026-12-12T07:01:00-05:00", "07:00", 24 * 60 - 1)]
+    [InlineData("2026-12-12T23:50:00-05:00", "00:10", 20)]
+    // Clocks go forward at 2:00 on 14 March 2027 and back at 2:00 on 7 November 2027.
+    [InlineData("2027-03-13T07:00:00-05:00", "07:00", 23 * 60)]
+    [InlineData("2027-11-06T07:00:00-04:00", "07:00", 25 * 60)]
+    // 2:30 doesn't exist on the spring-forward day, so it comes at 3:30 daylight time.
+    [InlineData("2027-03-14T01:00:00-05:00", "02:30", 90)]
+    // 1:30 happens twice on the fall-back day; the first, daylight, one is used.
+    [InlineData("2027-11-07T01:00:00-04:00", "01:30", 30)]
     public void MorningSummaryWaitsForTheNextTime(string now, string time, int minutes)
     {
-        var wait = PhoneDisplay.UntilNext(DateTime.Parse(now, CultureInfo.InvariantCulture), TimeOnly.Parse(time, CultureInfo.InvariantCulture));
+        var wait = PhoneDisplay.UntilNext(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture), TimeOnly.Parse(time, CultureInfo.InvariantCulture), Eastern);
 
         Assert.Equal(minutes, (int)Math.Round(wait.TotalMinutes));
+    }
+
+    [Theory]
+    [InlineData("Snow Showers", 0.05)]
+    [InlineData("Freezing Rain", null)]
+    public void MorningSummaryCallsWintryPrecipitationPrecipitation(string conditions, double? snow)
+    {
+        var (_, text) = PhoneDisplay.MorningSummary("Home", Day(conditions, 30, 20, 60, 0.04, snow), Alerts(), Degrees);
+
+        Assert.Equal($"{conditions}, high 30°, low 20°. 60% chance of precipitation, about 0.04 in. No alerts.", text);
+    }
+
+    [Fact]
+    public void MorningSummaryUsesLastGoodDataForToday()
+    {
+        var lastGood = Day("Cloudy", 40, 30) with { Status = SourceStatus.Error, Message = "Showing last good data." };
+
+        var (_, text) = PhoneDisplay.MorningSummary("Home", lastGood, Alerts(), Degrees);
+
+        Assert.Equal("Cloudy, high 40°, low 30°. From an earlier forecast. No alerts.", text);
+    }
+
+    [Fact]
+    public void LastGoodDataWithoutTodayIsNoForecast()
+    {
+        var yesterdays = new DailyForecastReport("Home", SourceStatus.Error, "Showing last good data.", Today,
+            [new ForecastDay(Today.AddDays(1), "Cloudy", "cloudy", 40, 30, null, null, null, null, null, null, null, null, false)]);
+
+        Assert.Null(PhoneDisplay.TodayIn(yesterdays));
     }
 }

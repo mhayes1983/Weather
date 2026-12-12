@@ -269,11 +269,11 @@ A home screen widget shows the default station's temperature and sky, today's hi
 
 - **Alert notifications** posts each new NWS alert once. An update of an alert already shown stays quiet, while an upgrade, such as a watch becoming a warning, notifies.
 - **Temperature in status bar** shows the temperature in the status bar as a silent notification, with today's high and low and the time read when pulled down.
-- **Morning summary** posts today's sky, high and low, any snow or likely rain, and the alerts, around a time you choose (7:00 at first).
+- **Morning summary** posts today's sky, high and low, any snow or likely precipitation, and the alerts, around a time you choose (7:00 at first).
 
-The widget, alerts and status bar follow the default station, any name you give it and the °F/°C setting. While any of them is in use, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the last values and their time, and posts nothing, so it never looks like "no alerts". The morning summary is its own daily job, which tries a failed forecast twice more before posting without it, and says when alerts couldn't be checked. Only those few values, the alert IDs already shown and the three settings are kept, in the app's preferences.
+The widget, alerts and status bar follow the default station, any name you give it and the °F/°C setting. While any of them is in use, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the last values and their time, and posts nothing, so it never looks like "no alerts". The morning summary is its own daily job, timed in the phone's time zone so a clock change doesn't move it. A failed forecast or alert check is tried again about 3 and 9 minutes later, after the app's short cache of the failure has expired. After that it posts what it has: an earlier forecast for today if the app has one, saying so, and "Alerts couldn't be checked" rather than leaving alerts out. Only those few values, the alert IDs already shown and the three settings are kept, in the app's preferences.
 
-Pulling down from the top of the Station, Daily Forecast and Alerts pages reloads them. The Temperature and Storm Forecast tables don't take part, because reloading would drop what **Go** loaded.
+Pulling down from the top of the Station, Daily Forecast and Alerts pages loads them again. That gets any reading newer than a minute and checks alerts again after two minutes, but forecasts keep the copy the app already has (up to an hour), as they do on the site, so pulling doesn't spend extra calls on them. The Temperature and Storm Forecast tables don't take part, because reloading would drop what **Go** loaded.
 
 With the phone attached by USB:
 
