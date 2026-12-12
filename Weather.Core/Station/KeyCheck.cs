@@ -19,7 +19,7 @@ public sealed class KeyCheck(IHttpClientFactory httpClientFactory, IOptions<Weat
     private const string WeatherUndergroundUrl = "https://api.weather.com/v3/location/near";
     private const string AmbientWeatherUrl = "https://rt.ambientweather.net/v1/devices";
     private const string WeatherApiUrl = "https://api.weatherapi.com/v1/current.json";
-    private const string AirNowUrl = "https://www.airnowapi.org/aq/observation/zipCode/current/";
+    private const string AirNowUrl = "https://www.airnowapi.org/aq/observation/current/ziplatLong";
 
     public Task<KeyCheckResult> CheckWeatherUndergroundAsync(string apiKey) => CheckAsync(
         $"{WeatherUndergroundUrl}?postalKey={options.Value.DefaultLocation.Zip}:US&product=pws&format=json&apiKey={Uri.EscapeDataString(apiKey)}");
@@ -52,7 +52,7 @@ public sealed class KeyCheck(IHttpClientFactory httpClientFactory, IOptions<Weat
         $"{WeatherApiUrl}?key={Uri.EscapeDataString(apiKey)}&q={options.Value.DefaultLocation.Zip}&aqi=no");
 
     public Task<KeyCheckResult> CheckAirNowAsync(string apiKey) => CheckAsync(
-        $"{AirNowUrl}?format=application/json&zipCode={options.Value.DefaultLocation.Zip}&distance=25&API_KEY={Uri.EscapeDataString(apiKey)}");
+        $"{AirNowUrl}?format=application/json&zipCode={options.Value.DefaultLocation.Zip}&api_key={Uri.EscapeDataString(apiKey)}");
 
     private async Task<KeyCheckResult> CheckAsync(string url)
     {

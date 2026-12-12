@@ -121,14 +121,18 @@ public class NearbyTests
         """;
 
     private const string AirNowCurrent = """
-        [{"DateObserved":"2026-10-30 ","HourObserved":11,"LocalTimeZone":"EST","ReportingArea":"Portland","StateCode":"ME","Latitude":43.66,"Longitude":-70.26,"ParameterName":"O3","AQI":30,"Category":{"Number":1,"Name":"Good"}},
-         {"DateObserved":"2026-10-30 ","HourObserved":11,"LocalTimeZone":"EST","ReportingArea":"Portland","StateCode":"ME","Latitude":43.66,"Longitude":-70.26,"ParameterName":"PM2.5","AQI":55,"Category":{"Number":2,"Name":"Moderate"}}]
+        [{"dateObserved":"2026-10-30","hourObserved":"11:00","localTimeZone":"EST","reportingAreaName":"Southwest Coast","siteID":"840230056606","siteName":"Portland Ocean Gateway","parameterName":"OZONE","nowcastAQI":30,"aqiCategoryName":"Good","lookupBehavior":"Closest Reading By Pollutant"},
+         {"dateObserved":"2026-10-30","hourObserved":"11:00","localTimeZone":"EST","reportingAreaName":"Southwest Coast","siteID":"840230056606","siteName":"Portland Ocean Gateway","parameterName":"PM2.5","nowcastAQI":55,"aqiCategoryName":"Moderate","lookupBehavior":"Closest Reading By Pollutant"},
+         {"dateObserved":"2026-10-30","hourObserved":"11:00","localTimeZone":"EST","reportingAreaName":"Southwest Coast","siteID":"230190017","siteName":"Bangor MSS","parameterName":"PM10","nowcastAQI":90,"aqiCategoryName":"Unavailable"}]
         """;
 
     private const string AirNowForecast = """
-        [{"DateIssue":"2026-10-30 ","DateForecast":"2026-10-31 ","ReportingArea":"Portland","StateCode":"ME","ParameterName":"PM2.5","AQI":-1,"Category":{"Number":2,"Name":"Moderate"},"ActionDay":false},
-         {"DateIssue":"2026-10-30 ","DateForecast":"2026-10-31 ","ReportingArea":"Portland","StateCode":"ME","ParameterName":"O3","AQI":38,"Category":{"Number":1,"Name":"Good"},"ActionDay":false},
-         {"DateIssue":"2026-10-30 ","DateForecast":"2026-10-30 ","ReportingArea":"Portland","StateCode":"ME","ParameterName":"O3","AQI":44,"Category":{"Number":1,"Name":"Good"},"ActionDay":true}]
+        [{"dateIssue":"2026-10-30","dateValid":"2026-10-31","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"PM2.5","aqi":-1,"categoryNumber":2,"categoryName":"Moderate","actionDay":false,"discussion":""},
+         {"dateIssue":"2026-10-30","dateValid":"2026-10-31","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"OZONE","aqi":38,"categoryNumber":1,"categoryName":"Good","actionDay":false,"discussion":""},
+         {"dateIssue":"2026-10-30","dateValid":"2026-10-30","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"OZONE","aqi":44,"categoryNumber":1,"categoryName":"Good","actionDay":true,"discussion":""},
+         {"dateIssue":"2026-10-30","dateValid":"2026-11-02","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"OZONE","aqi":-1,"categoryNumber":1,"categoryName":"Good","actionDay":false,"discussion":""},
+         {"dateIssue":"2026-10-30","dateValid":"2026-11-02","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"PM2.5","aqi":-1,"categoryNumber":1,"categoryName":"Good","actionDay":false,"discussion":""},
+         {"dateIssue":"2026-10-30","dateValid":"2026-11-01","reportingArea":"Southwest Coast","reportingAreaCode":"me002","stateCode":"ME","parameterName":"OZONE","aqi":-1,"categoryNumber":7,"categoryName":"Unavailable","actionDay":false,"discussion":""}]
         """;
 
     [Fact]
@@ -147,7 +151,8 @@ public class NearbyTests
     {
         var current = OutdoorAir.ReadAirNowCurrent(JsonDocument.Parse(AirNowCurrent).RootElement);
 
-        Assert.Equal(new AirReading(55, 2, "Moderate", "PM2.5", false, "Portland, ME", "2026-10-30T11:00 EST"), current);
+        // Unavailable readings are skipped, however high.
+        Assert.Equal(new AirReading(55, 2, "Moderate", "PM2.5", false, "Southwest Coast (Portland Ocean Gateway)", "2026-10-30T11:00 EST"), current);
         Assert.Null(OutdoorAir.ReadAirNowCurrent(JsonDocument.Parse("[]").RootElement));
     }
 
@@ -160,6 +165,8 @@ public class NearbyTests
             [
                 new AirForecastDay(new DateOnly(2026, 10, 30), 44, 1, "Good", "Ozone", true),
                 new AirForecastDay(new DateOnly(2026, 10, 31), null, 2, "Moderate", "PM2.5", false),
+                // Two pollutants both forecast only as Good: neither leads.
+                new AirForecastDay(new DateOnly(2026, 11, 2), null, 1, "Good", null, false),
             ],
             days);
     }
@@ -180,9 +187,10 @@ public class NearbyTests
 
         Assert.Equal(SourceStatus.Ok, report!.Status);
         Assert.False(report.Current!.Modelled);
-        Assert.Equal(2, report.Forecast.Count);
+        Assert.Equal(3, report.Forecast.Count);
         Assert.NotEmpty(report.Hours);
-        Assert.Contains(urls, url => url.Contains("date=2026-10-30"));
+        Assert.Contains(urls, url => url.Contains("/aq/observation/current/ziplatLong?") && url.Contains("api_key=secret-airnow"));
+        Assert.Contains(urls, url => url.Contains("/aq/forecast/current/?"));
     }
 
     [Fact]

@@ -282,7 +282,7 @@ Returns whether rain or snow starts, eases or continues in the next hour (`kind`
 
 `GET /api/air?station=KMESCARB113`
 
-Returns the outdoor US AQI, its category and main pollutant, from AirNow when a key is set and an area reports within 25 miles, otherwise from Open-Meteo's model (`modelled` true), plus Open-Meteo's next 24 hours and AirNow's forecast by date.
+Returns the outdoor US AQI, its category and main pollutant, from AirNow when a key is set and a monitor reports for the area, otherwise from Open-Meteo's model (`modelled` true), plus Open-Meteo's next 24 hours and AirNow's forecast by date.
 
 `GET /api/aurora?station=KMESCARB113`
 

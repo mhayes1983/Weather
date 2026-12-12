@@ -23,9 +23,6 @@ public sealed class AirQualityService(
     public const string OpenMeteoEndpoint = "https://air-quality-api.open-meteo.com/v1/air-quality";
     public const string AirNowEndpoint = "https://www.airnowapi.org/aq";
 
-    // AirNow says how far its reporting areas may be; 25 miles keeps them local.
-    private const int AirNowMiles = 25;
-
     /// <summary>Returns null when the ID is badly formed.</summary>
     public async Task<AirReport?> GetAsync(string? stationId = null)
     {
@@ -90,14 +87,13 @@ public sealed class AirQualityService(
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
-            var place = string.Create(CultureInfo.InvariantCulture, $"latitude={location.Latitude:F4}&longitude={location.Longitude:F4}&distance={AirNowMiles}");
-            // AirNow's forecasts are issued by local date; solar time from the longitude is close enough for that.
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime.AddHours(location.Longitude / 15));
+            // AirNow's reporting agencies decide how far a reading may come from, so there's no distance to send.
+            var place = string.Create(CultureInfo.InvariantCulture, $"latitude={location.Latitude:F4}&longitude={location.Longitude:F4}&api_key={Uri.EscapeDataString(key)}");
             var ttl = TimeSpan.FromMinutes(Math.Max(1, options.Value.AirNow.CacheMinutes));
             var cacheKey = string.Create(CultureInfo.InvariantCulture, $"airnow:{location.Latitude:F4},{location.Longitude:F4}");
 
-            var observedTask = GetStringAsync($"{cacheKey}:current", $"{AirNowEndpoint}/observation/latLong/current/?format=application/json&{place}&API_KEY={Uri.EscapeDataString(key)}", ttl, timeout.Token);
-            var forecastTask = GetStringAsync($"{cacheKey}:forecast:{today:yyyy-MM-dd}", $"{AirNowEndpoint}/forecast/latLong/?format=application/json&{place}&date={today:yyyy-MM-dd}&API_KEY={Uri.EscapeDataString(key)}", ttl, timeout.Token);
+            var observedTask = GetStringAsync($"{cacheKey}:current", $"{AirNowEndpoint}/observation/current/ziplatLong?format=application/json&{place}", ttl, timeout.Token);
+            var forecastTask = GetStringAsync($"{cacheKey}:forecast", $"{AirNowEndpoint}/forecast/current/?format=application/json&{place}", ttl, timeout.Token);
             await Task.WhenAll(observedTask, forecastTask);
 
             using var observed = JsonDocument.Parse(observedTask.Result);
@@ -196,7 +192,10 @@ public static class OutdoorAir
         return (current, hours);
     }
 
-    /// <summary>AirNow's nearest reporting area, led by its worst pollutant, or null when none reports.</summary>
+    // AirNow's field names differ in case between its documentation and its responses, so they're matched either way.
+    private static readonly string[] AqiFields = ["nowcastAQI", "AQI"];
+
+    /// <summary>AirNow's current readings for the location, led by its worst pollutant, or null when none reports.</summary>
     public static AirReading? ReadAirNowCurrent(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
@@ -205,24 +204,27 @@ public static class OutdoorAir
         }
 
         var worst = root.EnumerateArray()
-            .Where(item => Whole(item, "AQI") is >= 0)
-            .OrderByDescending(item => Whole(item, "AQI"))
+            .Where(item => Whole(item, AqiFields) is >= 0 && ReadCategory(item, 0).Number is not 0)
+            .OrderByDescending(item => Whole(item, AqiFields))
             .FirstOrDefault();
         if (worst.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
-        var aqi = Whole(worst, "AQI")!.Value;
+        var aqi = Whole(worst, AqiFields)!.Value;
         var (number, name) = ReadCategory(worst, aqi);
-        var area = Text(worst, "ReportingArea") is { } reporting && Text(worst, "StateCode") is { } state ? $"{reporting}, {state}" : Text(worst, "ReportingArea");
-        var observed = Text(worst, "DateObserved")?.Trim() is { Length: > 0 } date && Whole(worst, "HourObserved") is { } hour
-            ? string.Create(CultureInfo.InvariantCulture, $"{date}T{hour:00}:00 {Text(worst, "LocalTimeZone")}").Trim()
+        var reporting = Text(worst, "reportingAreaName", "ReportingArea");
+        var site = Text(worst, "siteName");
+        var area = reporting is null ? site : site is null ? reporting : $"{reporting} ({site})";
+        var observed = Text(worst, "dateObserved")?.Trim() is { Length: > 0 } date && Hour(worst) is { } hour
+            ? string.Create(CultureInfo.InvariantCulture, $"{date}T{hour:00}:00 {Text(worst, "localTimeZone")}").Trim()
             : null;
         return new AirReading(aqi, number, name, Pollutant(worst), false, area, observed);
     }
 
     /// <summary>AirNow's forecast, the worst pollutant for each date. An AQI of -1 means only a category was forecast.</summary>
+    /// <remarks>Category 7, Unavailable, is left out.</remarks>
     public static IReadOnlyList<AirForecastDay> ReadAirNowForecast(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
@@ -233,10 +235,14 @@ public static class OutdoorAir
         return root.EnumerateArray()
             .Select(item =>
             {
-                var date = DateOnly.TryParse(Text(item, "DateForecast")?.Trim(), CultureInfo.InvariantCulture, out var parsed) ? parsed : (DateOnly?)null;
-                var aqi = Whole(item, "AQI") is { } value and >= 0 ? value : (int?)null;
+                var date = DateOnly.TryParse(Text(item, "dateValid", "DateForecast")?.Trim(), CultureInfo.InvariantCulture, out var parsed) ? parsed : (DateOnly?)null;
+                var aqi = Whole(item, "aqi") is { } value and >= 0 ? value : (int?)null;
                 var (number, name) = ReadCategory(item, aqi ?? 0);
-                var action = item.TryGetProperty("ActionDay", out var flag) && flag.ValueKind == JsonValueKind.True;
+                var action = Property(item, "actionDay") is { ValueKind: JsonValueKind.True };
+                if (number == 0)
+                {
+                    date = null;
+                }
                 return (date, Day: new AirForecastDay(default, aqi, number, name, Pollutant(item), action));
             })
             .Where(item => item.date is not null)
@@ -244,28 +250,75 @@ public static class OutdoorAir
             .OrderBy(group => group.Key)
             .Select(group =>
             {
-                var worst = group.OrderByDescending(item => item.Day.Category).ThenByDescending(item => item.Day.Aqi ?? -1).First().Day;
-                return worst with { Date = group.Key, ActionDay = group.Any(item => item.Day.ActionDay) };
+                var ranked = group.OrderByDescending(item => item.Day.Category).ThenByDescending(item => item.Day.Aqi ?? -1).Select(item => item.Day).ToList();
+                var worst = ranked[0];
+                // A pollutant is named only when it's clearly the worst, never for a tie such as two categories without a number.
+                var tied = ranked.Count > 1 && ranked[1].Category == worst.Category && ranked[1].Aqi == worst.Aqi;
+                return worst with { Date = group.Key, Pollutant = tied ? null : worst.Pollutant, ActionDay = group.Any(item => item.Day.ActionDay) };
             })
             .ToList();
     }
 
-    // AirNow's own category wins, because a forecast may give one without an AQI.
-    private static (int Number, string Name) ReadCategory(JsonElement item, int aqi) =>
-        item.TryGetProperty("Category", out var category) && Whole(category, "Number") is { } number and >= 1 and <= 6
-            ? (number, CategoryNames[number - 1])
-            : Category(aqi);
+    // AirNow's own category wins, because a forecast may give one without an AQI. Its seventh, Unavailable, comes back as 0.
+    private static (int Number, string Name) ReadCategory(JsonElement item, int aqi)
+    {
+        var number = Whole(item, "categoryNumber")
+            ?? (Property(item, "Category") is { ValueKind: JsonValueKind.Object } category ? Whole(category, "Number") : null);
+        if (number is null && Text(item, "aqiCategoryName", "categoryName") is { } categoryName)
+        {
+            var index = Array.FindIndex(CategoryNames, known => known.Equals(categoryName.Trim(), StringComparison.OrdinalIgnoreCase));
+            number = index >= 0 ? index + 1 : 7;
+        }
+
+        return number switch
+        {
+            >= 1 and <= 6 => (number.Value, CategoryNames[number.Value - 1]),
+            null => Category(aqi),
+            _ => (0, "Unavailable"),
+        };
+    }
+
+    private static int? Hour(JsonElement item) =>
+        Property(item, "hourObserved") switch
+        {
+            { ValueKind: JsonValueKind.Number } number => number.GetInt32(),
+            { ValueKind: JsonValueKind.String } text when int.TryParse(text.GetString()!.Split(':')[0], CultureInfo.InvariantCulture, out var hour) => hour,
+            _ => null,
+        };
 
     private static string? Pollutant(JsonElement item) =>
-        Text(item, "ParameterName") is { } parameter ? AirNowPollutants.GetValueOrDefault(parameter, parameter) : null;
+        Text(item, "parameterName") is { } parameter ? AirNowPollutants.GetValueOrDefault(parameter, parameter) : null;
+
+    private static JsonElement? Property(JsonElement item, string name)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var property in item.EnumerateObject())
+        {
+            if (property.NameEquals(name) || property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return null;
+    }
+
+    private static int? Whole(JsonElement item, params string[] names) =>
+        names.Select(name => Property(item, name)).FirstOrDefault(value => value is { ValueKind: JsonValueKind.Number }) is { } found
+            ? (int)Math.Round(found.GetDouble())
+            : null;
+
+    private static string? Text(JsonElement item, params string[] names) =>
+        names.Select(name => Property(item, name)).FirstOrDefault(value => value is { ValueKind: JsonValueKind.String }) is { } found
+            ? found.GetString()
+            : null;
 
     private static string Local(string time, TimeSpan offset) =>
         new DateTimeOffset(DateTime.ParseExact(time, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture), offset)
             .ToString("yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture);
 
-    private static int? Whole(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? (int)Math.Round(value.GetDouble()) : null;
-
-    private static string? Text(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
