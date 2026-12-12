@@ -53,6 +53,8 @@ function OutdoorAir({ station }: { station: string }) {
                     ? <>Modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a> from CAMS, not measured.</>
                     : <>Measured by <a href="https://www.airnow.gov/">AirNow</a>{current.area && ` for ${current.area}`}{current.observedAt && `, ${current.observedAt.replace('T', ' ')}`}.</>}
                 {report.hours.length > 0 && !current.modelled && <> The next 24 hours are modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</>}
+                {/* With a key but no reading nearby, the daily forecast can still come from AirNow. */}
+                {report.forecast.length > 0 && current.modelled && <> Daily forecast from <a href="https://www.airnow.gov/">AirNow</a>.</>}
             </p>
         </section>
     );

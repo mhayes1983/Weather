@@ -76,6 +76,7 @@ public sealed class AirQualityService(
     }
 
     // Without a key there's nothing to ask, which isn't a failure: the model stands in.
+    // The reading and the forecast are separate calls, and one failing never drops the other.
     private async Task<(AirReading? Current, IReadOnlyList<AirForecastDay> Forecast)?> GetAirNowAsync(GeoPoint location, string stationId)
     {
         var key = options.Value.AirNow.ApiKey;
@@ -84,25 +85,32 @@ public sealed class AirQualityService(
             return null;
         }
 
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
+        // AirNow's reporting agencies decide how far a reading may come from, so there's no distance to send.
+        var place = string.Create(CultureInfo.InvariantCulture, $"latitude={location.Latitude:F4}&longitude={location.Longitude:F4}&api_key={Uri.EscapeDataString(key)}");
+        var ttl = TimeSpan.FromMinutes(Math.Max(1, options.Value.AirNow.CacheMinutes));
+        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"airnow:{location.Latitude:F4},{location.Longitude:F4}");
+
+        var observedTask = ReadAirNowAsync(
+            stationId, "reading", $"{cacheKey}:current", $"{AirNowEndpoint}/observation/current/ziplatLong?format=application/json&{place}", ttl, OutdoorAir.ReadAirNowCurrent, timeout.Token);
+        var forecastTask = ReadAirNowAsync(
+            stationId, "forecast", $"{cacheKey}:forecast", $"{AirNowEndpoint}/forecast/current/?format=application/json&{place}", ttl, OutdoorAir.ReadAirNowForecast, timeout.Token);
+        await Task.WhenAll(observedTask, forecastTask);
+        return (observedTask.Result, forecastTask.Result ?? []);
+    }
+
+    private async Task<T?> ReadAirNowAsync<T>(
+        string stationId, string part, string cacheKey, string url, TimeSpan ttl, Func<JsonElement, T?> read, CancellationToken cancellationToken)
+        where T : class
+    {
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
-            // AirNow's reporting agencies decide how far a reading may come from, so there's no distance to send.
-            var place = string.Create(CultureInfo.InvariantCulture, $"latitude={location.Latitude:F4}&longitude={location.Longitude:F4}&api_key={Uri.EscapeDataString(key)}");
-            var ttl = TimeSpan.FromMinutes(Math.Max(1, options.Value.AirNow.CacheMinutes));
-            var cacheKey = string.Create(CultureInfo.InvariantCulture, $"airnow:{location.Latitude:F4},{location.Longitude:F4}");
-
-            var observedTask = GetStringAsync($"{cacheKey}:current", $"{AirNowEndpoint}/observation/current/ziplatLong?format=application/json&{place}", ttl, timeout.Token);
-            var forecastTask = GetStringAsync($"{cacheKey}:forecast", $"{AirNowEndpoint}/forecast/current/?format=application/json&{place}", ttl, timeout.Token);
-            await Task.WhenAll(observedTask, forecastTask);
-
-            using var observed = JsonDocument.Parse(observedTask.Result);
-            using var forecast = JsonDocument.Parse(forecastTask.Result);
-            return (OutdoorAir.ReadAirNowCurrent(observed.RootElement), OutdoorAir.ReadAirNowForecast(forecast.RootElement));
+            using var document = JsonDocument.Parse(await GetStringAsync(cacheKey, url, ttl, cancellationToken));
+            return read(document.RootElement);
         }
         catch (Exception exception)
         {
-            logger.LogWarning("AirNow for {Id} failed: {Error}", stationId, exception.GetType().Name);
+            logger.LogWarning("AirNow {Part} for {Id} failed: {Error}", part, stationId, exception.GetType().Name);
             return null;
         }
     }

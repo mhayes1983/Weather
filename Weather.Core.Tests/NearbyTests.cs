@@ -194,6 +194,23 @@ public class NearbyTests
     }
 
     [Fact]
+    public async Task OneAirNowCallFailingKeepsTheOther()
+    {
+        var key = new Dictionary<string, string?> { ["AirNow:ApiKey"] = "secret-airnow" };
+        using var forecastDown = Services(url => url.Contains("/forecast/") ? Failed() : Json(url.Contains("observation") ? AirNowCurrent : ModelAir), key);
+        using var readingDown = Services(url => url.Contains("observation") ? Failed() : Json(url.Contains("airnowapi") ? AirNowForecast : ModelAir), key);
+
+        var withoutForecast = await forecastDown.GetRequiredService<AirQualityService>().GetAsync(AmbientWeatherStation.HomeId);
+        var withoutReading = await readingDown.GetRequiredService<AirQualityService>().GetAsync(AmbientWeatherStation.HomeId);
+
+        // A measured reading is never swapped for the model because the forecast failed.
+        Assert.False(withoutForecast!.Current!.Modelled);
+        Assert.Empty(withoutForecast.Forecast);
+        Assert.True(withoutReading!.Current!.Modelled);
+        Assert.Equal(3, withoutReading.Forecast.Count);
+    }
+
+    [Fact]
     public async Task WithoutAKeyOrWhenAirNowFailsTheModelStandsIn()
     {
         using var keyless = Services(url => url.Contains("airnowapi") ? throw new InvalidOperationException("no calls") : Json(ModelAir));
@@ -395,6 +412,18 @@ public class NearbyTests
         Assert.Equal(new RiverCrest(14.5, 50000, new DateTimeOffset(2026, 10, 31, 6, 0, 0, TimeSpan.Zero), "minor"), auburn.Crest);
         Assert.Equal(14, auburn.Stages!.Minor);
         Assert.Null(report.Gauges[1].Crest);
+    }
+
+    [Fact]
+    public void ACrestIsRankedByStageOrFlowNeverBoth()
+    {
+        var at = TestData.Now.AddHours(3);
+        RiverCrest[] mixed = [new(12.0, null, at, null), new(null, 1200, at.AddHours(1), null), new(13.5, 900, at.AddHours(2), null)];
+        RiverCrest[] flows = [new(null, 1200, at, null), new(null, 1500, at.AddHours(1), null)];
+
+        Assert.Equal(13.5, Rivers.Highest(mixed)!.StageFt);
+        Assert.Equal(1500, Rivers.Highest(flows)!.FlowCfs);
+        Assert.Null(Rivers.Highest([]));
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public sealed class RiverService(
                     async () => Rivers.ReadForecast(await GetStringAsync($"{Endpoint}/{Uri.EscapeDataString(gauge.Id)}/stageflow/forecast")))
                 : null;
             var future = crest?.Where(point => point.At > now).ToList() ?? [];
-            var peak = future.Count == 0 ? null : future.OrderByDescending(point => point.StageFt ?? point.FlowCfs).First();
+            var peak = Rivers.Highest(future);
 
             // A falling river's highest forecast point is below where it is now, which isn't a crest.
             if (peak is not null && !Rivers.Rises(peak, gauge))
@@ -216,6 +216,15 @@ public static class Rivers
 
         return points;
     }
+
+    /// <summary>
+    /// The highest forecast point, by stage when any point has one, otherwise by flow, so feet and cubic feet a second are
+    /// never ranked against each other. Null when no point has the measure used.
+    /// </summary>
+    public static RiverCrest? Highest(IReadOnlyList<RiverCrest> points) =>
+        points.Any(point => point.StageFt is not null)
+            ? points.Where(point => point.StageFt is not null).MaxBy(point => point.StageFt)
+            : points.Where(point => point.FlowCfs is not null).MaxBy(point => point.FlowCfs);
 
     /// <summary>Whether a forecast point is above the gauge's latest reading, by stage where both have one.</summary>
     public static bool Rises(RiverCrest point, Listed gauge) =>
