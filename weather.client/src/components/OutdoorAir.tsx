@@ -27,7 +27,6 @@ function OutdoorAir({ station }: { station: string }) {
     const peak = airPeak(report.hours, current.aqi);
 
     return (
-        <div className="almanac-row">
         <section className="station-card air-card">
             <h2>Outdoor air</h2>
             <p className="air-now">
@@ -56,7 +55,6 @@ function OutdoorAir({ station }: { station: string }) {
                 {report.hours.length > 0 && !current.modelled && <> The next 24 hours are modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</>}
             </p>
         </section>
-        </div>
     );
 }
 

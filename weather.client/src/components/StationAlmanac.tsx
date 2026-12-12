@@ -176,51 +176,49 @@ function StationAlmanac({ station, unit }: StationAlmanacProps) {
     }
 
     return (
-        <div className="almanac-row">
-            <section className="station-card almanac-card">
-                <div className="almanac-heading">
-                    <h2 id="almanac-title">Almanac</h2>
-                    <div className="almanac-tabs" role="tablist" aria-labelledby="almanac-title" onKeyDown={onKeyDown}>
-                        {days.map((tab, index) =>
-                            <button
-                                key={tab.date}
-                                ref={element => { tabs.current[index] = element; }}
-                                type="button"
-                                role="tab"
-                                id={`almanac-tab-${tab.date}`}
-                                aria-selected={tab === day}
-                                aria-controls="almanac-panel"
-                                aria-label={almanacDate(tab.date)}
-                                tabIndex={tab === day ? 0 : -1}
-                                onClick={() => setChosen(tab.date)}
-                            >
-                                {almanacTabLabel(tab.date)}
-                            </button>
-                        )}
-                    </div>
+        <section className="station-card almanac-card">
+            <div className="almanac-heading">
+                <h2 id="almanac-title">Almanac</h2>
+                <div className="almanac-tabs" role="tablist" aria-labelledby="almanac-title" onKeyDown={onKeyDown}>
+                    {days.map((tab, index) =>
+                        <button
+                            key={tab.date}
+                            ref={element => { tabs.current[index] = element; }}
+                            type="button"
+                            role="tab"
+                            id={`almanac-tab-${tab.date}`}
+                            aria-selected={tab === day}
+                            aria-controls="almanac-panel"
+                            aria-label={almanacDate(tab.date)}
+                            tabIndex={tab === day ? 0 : -1}
+                            onClick={() => setChosen(tab.date)}
+                        >
+                            {almanacTabLabel(tab.date)}
+                        </button>
+                    )}
                 </div>
+            </div>
 
-                <div id="almanac-panel" role="tabpanel" aria-labelledby={`almanac-tab-${day.date}`}>
-                    <AlmanacTable
-                        day={day}
-                        valueLabel={report.today !== null && day.date < report.today ? 'Actual' : 'Forecast'}
-                        unit={unit}
-                    />
-                    <AlmanacSkyTimes sky={day.sky} tides={day.tides} />
-                    {/* "Tonight" belongs to today's tab. */}
-                    {day.date === report.today && <AuroraLine station={station} />}
-                </div>
+            <div id="almanac-panel" role="tabpanel" aria-labelledby={`almanac-tab-${day.date}`}>
+                <AlmanacTable
+                    day={day}
+                    valueLabel={report.today !== null && day.date < report.today ? 'Actual' : 'Forecast'}
+                    unit={unit}
+                />
+                <AlmanacSkyTimes sky={day.sky} tides={day.tides} />
+                {/* "Tonight" belongs to today's tab. */}
+                {day.date === report.today && <AuroraLine station={station} />}
+            </div>
 
-                <RiverLevels station={station} />
+            <RiverLevels station={station} />
 
-                {report.climateStation &&
-                    <p className="almanac-source">
-                        Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Averages, records{report.recordsSince !== null && ` since ${report.recordsSince}`} and past actuals from the {climateStationName(report.climateStation)} climate station, via ACIS.
-                        {days.some(other => other.sky?.moon) && <> Moon data from the <a href="https://aa.usno.navy.mil/">U.S. Naval Observatory</a>.</>}
-                        {report.tideStation && days.some(other => other.tides) && <> Tide predictions for {report.tideStation} from <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides and Currents</a>, in feet above mean lower low water.</>}
-                    </p>}
-            </section>
-        </div>
+            {report.climateStation &&
+                <p className="almanac-source">
+                    Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Averages, records{report.recordsSince !== null && ` since ${report.recordsSince}`} and past actuals from the {climateStationName(report.climateStation)} climate station, via ACIS.
+                    {days.some(other => other.sky?.moon) && <> Moon data from the <a href="https://aa.usno.navy.mil/">U.S. Naval Observatory</a>.</>}
+                    {report.tideStation && days.some(other => other.tides) && <> Tide predictions for {report.tideStation} from <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides and Currents</a>, in feet above mean lower low water.</>}
+                </p>}
+        </section>
     );
 }
 

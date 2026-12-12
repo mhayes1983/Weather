@@ -161,8 +161,11 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
             {history.length > 0 && <StationCharts history={history} range={range} unit={unit} maxGapMinutes={maxGapMinutes} />}
 
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}
-            {report && report.status !== 'NeedsKey' && <StationAlmanac station={selected} unit={unit} />}
-            {report && report.status !== 'NeedsKey' && <OutdoorAir station={selected} />}
+            {report && report.status !== 'NeedsKey' &&
+                <div className="almanac-row">
+                    <StationAlmanac station={selected} unit={unit} />
+                    <OutdoorAir station={selected} />
+                </div>}
 
             {current &&
                 <footer className="attribution">

@@ -963,11 +963,23 @@ thead th.measure-header {
 }
 
 /* Fills a chart's width, so the card lines up with the charts above it. */
+/* The almanac takes about two thirds, with the outdoor air card beside it, or under it when there isn't room. */
 .almanac-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 12px;
     margin-bottom: 16px;
+}
+
+.almanac-row > .almanac-card {
+    flex: 2 1 min(560px, 100%);
+    min-width: 0;
+}
+
+.almanac-row > .air-card {
+    flex: 1 1 260px;
+    min-width: 0;
 }
 
 .almanac-heading {
@@ -2162,6 +2174,15 @@ a.daily-row:focus-visible {
 
 .air-pollutant {
     opacity: 0.8;
+}
+
+/* A level such as "3.8 ft, below flood stage" is wider than a sun or moon time, so river columns are wider and may wrap. */
+.river-levels {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.river-levels dd {
+    white-space: normal;
 }
 
 .river-levels h3 a {
