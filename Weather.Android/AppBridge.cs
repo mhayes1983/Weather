@@ -29,6 +29,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store)
         var settings = store.Load();
         var weatherUnderground = await store.GetKeyAsync(SettingsStore.WeatherUndergroundKey);
         var weatherApi = await store.GetKeyAsync(SettingsStore.WeatherApiKey);
+        var airNow = await store.GetKeyAsync(SettingsStore.AirNowKey);
 
         // Only accounts whose keys are still readable, so a lost key can be entered again.
         var ambientAccounts = new List<SetupAmbientAccount>();
@@ -55,6 +56,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store)
                 !string.IsNullOrWhiteSpace(weatherUnderground),
                 ambientAccounts.Count > 0,
                 !string.IsNullOrWhiteSpace(weatherApi),
+                !string.IsNullOrWhiteSpace(airNow),
                 stations,
                 AppInfo.Current.VersionString,
                 ambientAccounts,
@@ -99,6 +101,9 @@ public sealed class AppBridge(AppHost host, SettingsStore store)
 
     public async Task<string> CheckWeatherApi(string apiKey) =>
         (await host.Get<KeyCheck>().CheckWeatherApiAsync(apiKey.Trim())).ToString();
+
+    public async Task<string> CheckAirNow(string apiKey) =>
+        (await host.Get<KeyCheck>().CheckAirNowAsync(apiKey.Trim())).ToString();
 
     public async Task OpenLink(string url)
     {
@@ -149,6 +154,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store)
 
         await store.SetKeyAsync(SettingsStore.WeatherUndergroundKey, request.WeatherUndergroundKey);
         await store.SetKeyAsync(SettingsStore.WeatherApiKey, request.WeatherApiKey);
+        await store.SetKeyAsync(SettingsStore.AirNowKey, request.AirNowKey);
         var ambientAccounts = await SaveAmbientAccountsAsync(request.AmbientAccounts);
 
         var (defaults, added) = StationSelection.Split(request.StationIds, host.DefaultStations.Select(station => station.Id));

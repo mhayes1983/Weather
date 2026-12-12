@@ -24,6 +24,9 @@ public sealed class WeatherOptions
     /// <summary>WeatherAPI.com, used for snow only. Its free plan forecasts 3 days.</summary>
     public KeyedSourceOptions WeatherApi { get; set; } = new() { ForecastDays = 3, CacheMinutes = 60 };
 
+    /// <summary>AirNow, for measured outdoor air quality. Without a key, Open-Meteo's model is used.</summary>
+    public KeyedSourceOptions AirNow { get; set; } = new() { CacheMinutes = 60 };
+
     /// <summary>The towns the Snow Forecast page starts with, in column order.</summary>
     public List<SnowTownOptions> SnowTowns { get; set; } = [];
     public AmbientWeatherOptions AmbientWeather { get; set; } = new();

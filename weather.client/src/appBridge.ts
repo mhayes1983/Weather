@@ -22,6 +22,7 @@ export interface SetupState {
     hasWeatherUnderground: boolean;
     hasAmbientWeather: boolean;
     hasWeatherApi: boolean;
+    hasAirNow: boolean;
     stations: SetupStation[];
     // The version shown in the Android app, such as 1.3.
     appVersion: string;
@@ -42,6 +43,7 @@ export interface SetupRequest {
     zip: string;
     weatherUndergroundKey: string | null;
     weatherApiKey: string | null;
+    airNowKey: string | null;
     stationIds: string[];
     ambientAccounts: SetupAmbientKeys[];
     ambientStations: AmbientStationSetting[];
@@ -86,6 +88,10 @@ export async function listAmbientStations(accounts: SetupAmbientKeys[]) {
 
 export function checkWeatherApi(apiKey: string) {
     return window.HybridWebView.InvokeDotNet('CheckWeatherApi', [apiKey]) as Promise<KeyCheckResult>;
+}
+
+export function checkAirNow(apiKey: string) {
+    return window.HybridWebView.InvokeDotNet('CheckAirNow', [apiKey]) as Promise<KeyCheckResult>;
 }
 
 export async function saveSetup(request: SetupRequest) {

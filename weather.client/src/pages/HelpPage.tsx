@@ -63,6 +63,20 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 days start getting shorter, or December 21, when they start getting longer), then moonrise, moonset and moon phase. Near the coast it also shows
                 the morning and afternoon high and low tides, predicted for the nearest NOAA tide station within 10 miles.
             </p>
+            <p>
+                The almanac also lists up to three National Weather Service river gauges within 25 miles: each one's level, flow,
+                whether it's in flood, the highest point in the NWS river forecast and its flood stage. On today's tab a line
+                appears when the aurora might be seen: when NOAA's forecast Kp for tonight (8pm to 4am) reaches the level that
+                usually brings it to your horizon, or at night when NOAA's model gives it at least a 10% chance in view. Both
+                are rough guides; clouds and lights matter as much.
+            </p>
+            <p>
+                Under the alerts, a line says when rain or snow is expected to start or ease in the next hour, from Open-Meteo's
+                15-minute forecast; it's hidden when none is expected. Below the almanac, <strong>Outdoor air</strong> shows the
+                US Air Quality Index and its main pollutant, from the nearest AirNow monitors when an AirNow key is set, or
+                otherwise Open-Meteo's model, which says it's modelled, with the worst of the next 24 hours and AirNow's forecast.
+                It's separate from any indoor air sensor the station has. Each of these hides itself if it can't be loaded.
+            </p>
 
             <h2>Choosing a station</h2>
             <p>Press <strong>Change station</strong> on the Station or Daily Forecast page. Both pages use the same station.</p>
@@ -210,7 +224,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <h2>Android app</h2>
             <p>
                 The app works like this site, using your own keys. Setup asks for a ZIP code, then optional Weather Underground,
-                Ambient Weather and WeatherAPI.com keys, and which stations to include. You can add keys for more than one Ambient
+                Ambient Weather, WeatherAPI.com and AirNow keys, and which stations to include. You can add keys for more than one Ambient
                 Weather account, then <strong>Find my stations</strong> lists every station on them to name, give a ZIP code, show or
                 hide, and choose as the home station. Anything you skip uses Open-Meteo instead. To change
                 them later, open <strong>Data &amp; keys</strong> in Settings.
@@ -226,6 +240,10 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li>Averages, records and climate station measurements: <a href="https://www.rcc-acis.org/">ACIS</a></li>
                 <li>Sun and moon data: Open-Meteo and the <a href="https://aa.usno.navy.mil/">US Naval Observatory</a></li>
                 <li>Tide predictions: <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides and Currents</a></li>
+                <li>River levels and forecasts: the <a href="https://water.noaa.gov/">National Water Prediction Service</a></li>
+                <li>Aurora outlook: NOAA's <a href="https://www.swpc.noaa.gov/">Space Weather Prediction Center</a></li>
+                <li>Outdoor air quality: <a href="https://www.airnow.gov/">AirNow</a> and Open-Meteo, from Copernicus CAMS</li>
+                <li>Rain in the next hour: Open-Meteo</li>
                 <li>ZIP code locations: <a href="https://www.zippopotam.us/">Zippopotam.us</a></li>
                 <li>Map: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</li>
             </ul>

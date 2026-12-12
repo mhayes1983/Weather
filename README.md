@@ -7,7 +7,8 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 ## Features
 
 - Station page with current conditions, trends, wet bulb, estimated cloud base and degree days, and 24-hour charts with a 7-day view, refreshed every minute, with cards and charts you can reorder and collapse
-- Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast
+- Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast, river levels at the nearest NWS gauges, and an aurora line when it might be seen
+- Rain or snow starting or easing in the next hour, and outdoor air quality from AirNow or Open-Meteo's model
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
 - Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
@@ -47,6 +48,8 @@ The Temperature Forecast and Storm Forecast tables use the same short names, set
 
 The Storm Forecast page also uses WAPI ([WeatherAPI.com](https://www.weatherapi.com/), 3 days on the free plan, needs a key), and has manual rows for NCM, WMTW and WGME, whose snow totals are only published as map images. Its reports come from NWS Local Storm Reports via the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/).
 
+The Station page's next-hour line uses Open-Meteo's 15-minute forecast, its outdoor air uses [AirNow](https://docs.airnowapi.org/) (needs a free key) or [Open-Meteo's air quality model](https://open-meteo.com/en/docs/air-quality-api), its aurora line uses NOAA's [Space Weather Prediction Center](https://www.swpc.noaa.gov/), and its river levels come from the NWS [National Water Prediction Service](https://water.noaa.gov/). Only AirNow needs a key.
+
 Normal lows and highs, and the almanac's records, come from [ACIS](https://www.rcc-acis.org/). Moon data comes from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api), tides from [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/), and ZIP codes are looked up with [Zippopotam](https://www.zippopotam.us/). None of them need a key.
 
 The Temperature Forecast's "How the models have done" card uses Open-Meteo's [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api), which keeps each model's past forecasts, so it needs no key and nothing is stored here.
@@ -69,7 +72,7 @@ You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.j
    dotnet user-secrets set "Weather:WeatherUnderground:ApiKey" "YOUR_KEY" --project Weather.Server
    ```
 
-   Optionally, add a [WeatherAPI.com](https://www.weatherapi.com/) key for its Storm Forecast row the same way, as `Weather:WeatherApi:ApiKey`.
+   Optionally, add a [WeatherAPI.com](https://www.weatherapi.com/) key for its Storm Forecast row the same way, as `Weather:WeatherApi:ApiKey`, and an [AirNow](https://docs.airnowapi.org/) key for measured outdoor air quality as `Weather:AirNow:ApiKey`. Without AirNow, the Station page shows Open-Meteo's modelled air quality.
 
 3. Create an API key and an application key on your [AmbientWeather.net account page](https://ambientweather.net/account), then add them. Without both, the station page asks for keys and the forecast table still works. Every station on the account appears; to name them, give them ZIP codes or add more accounts, see [Your Ambient Weather stations](#your-ambient-weather-stations).
 
@@ -194,6 +197,8 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `WeatherUnderground:CacheMinutes` | 60 | How long to keep Weather Underground results |
 | `WeatherApi:ForecastDays` | 3 | Days WeatherAPI.com forecasts on its free plan |
 | `WeatherApi:CacheMinutes` | 60 | How long to keep WeatherAPI.com results |
+| `AirNow:ApiKey` | none | AirNow key for measured outdoor air quality; keep it in user-secrets |
+| `AirNow:CacheMinutes` | 60 | How long to keep AirNow results |
 | `SnowTowns` | See file | Towns the Storm Forecast page starts with, in column order |
 | `AmbientWeather:MacAddress` | None | Device to use as the home station. Otherwise the first account's first device is home |
 | `AmbientWeather:Accounts` | None | More Ambient Weather accounts, each with an `ApiKey` and `ApplicationKey`. Every device on every account is shown |
@@ -235,7 +240,7 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 ## Android app
 
-`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather and WeatherAPI.com keys, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
+`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com and AirNow keys, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
 
 With the phone attached by USB:
 
@@ -270,6 +275,24 @@ Returns the NWS Area Forecast Discussion for the station's forecast office, or n
 `GET /api/accuracy?station=KMESCARB113`
 
 Returns how each Open-Meteo model's morning lows and afternoon highs, forecast 1 to 3 and 4 to 7 days ahead, compared with the station's readings, taken once an hour, over up to the last 7 whole days: the mean error in °F and its bias (above 0 is warm). `dates` lists the days scored. Weather Underground's history reaches back only 7 days, so its oldest day is often left out. It uses Open-Meteo's Previous Runs API and the station's history, so a modelled station or one without a week of history returns an error status. It returns 404 for a badly formed station ID.
+
+`GET /api/nowcast?station=KMESCARB113`
+
+Returns whether rain or snow starts, eases or continues in the next hour (`kind`: None, Starting, Stopping or Continuing), what and how heavy, and when, in local time with its offset. From Open-Meteo's 15-minute forecast.
+
+`GET /api/air?station=KMESCARB113`
+
+Returns the outdoor US AQI, its category and main pollutant, from AirNow when a key is set and an area reports within 25 miles, otherwise from Open-Meteo's model (`modelled` true), plus Open-Meteo's next 24 hours and AirNow's forecast by date.
+
+`GET /api/aurora?station=KMESCARB113`
+
+Returns tonight's highest forecast Kp (8pm to 4am local solar time), the Kp the station's magnetic latitude usually needs to see the aurora on the horizon, whether that's reached, and at night OVATION's chance in view, from NOAA SWPC.
+
+`GET /api/rivers?station=KMESCARB113`
+
+Returns up to three NWS river gauges within 25 miles, nearest first: level, flow, flood category, flood stages and the highest forecast point still to come, with distances but never coordinates. From the National Water Prediction Service.
+
+Each of these four returns 404 for a badly formed station ID, and an error status when it can't be loaded, which the page hides.
 
 `GET /api/almanac?station=KMESCARB113`
 
@@ -312,13 +335,9 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 ### From data already fetched
 
 - A measured sky from a station's solar sensor. Tried in version 2 and removed: the home station's sensor never read more than about half of a clear sky, even at midday in December, so a fixed clear-sky threshold called sunny days Cloudy. It would need calibrating to each sensor (M)
-- Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
 
 ### Free APIs
 
-- Air quality: Open-Meteo Air Quality (modelled, no key) and EPA AirNow (observed, free key) (S–M)
-- River level and flow for the Androscoggin from USGS Water Services or NWS NWPS, with flood stages (M)
-- Aurora outlook from NOAA SWPC's Kp index (S)
 - More map layers: NOHRSC snow depth, NDFD snowfall, WPC rainfall, SPC outlooks, NHC storm cones, HRRR smoke (S each)
 - More forecast columns: MET Norway (no key, needs an identifying User-Agent), Pirate Weather, Visual Crossing, Tomorrow.io (S each)
 

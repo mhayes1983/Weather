@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import AuroraLine from './AuroraLine';
+import RiverLevels from './RiverLevels';
 import { fetchAlmanac, type AlmanacDay, type AlmanacReport, type AlmanacSky } from '../api/almanac';
 import { almanacAmount, almanacDate, almanacDeparture, almanacDuration, almanacTabLabel, almanacTemperature, climateStationName, daylightChange, selectedAlmanacDate, tideRows, type Tide } from '../almanac';
 import { formatTime } from '../localTime';
@@ -205,7 +207,11 @@ function StationAlmanac({ station, unit }: StationAlmanacProps) {
                         unit={unit}
                     />
                     <AlmanacSkyTimes sky={day.sky} tides={day.tides} />
+                    {/* "Tonight" belongs to today's tab. */}
+                    {day.date === report.today && <AuroraLine station={station} />}
                 </div>
+
+                <RiverLevels station={station} />
 
                 {report.climateStation &&
                     <p className="almanac-source">

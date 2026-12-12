@@ -3,6 +3,7 @@ import { ambientDefaultChoices, ambientName, ambientSettings, homeChoiceName } f
 import {
     appName,
     checkAmbientWeather,
+    checkAirNow,
     checkWeatherApi,
     checkWeatherUnderground,
     getSetupState,
@@ -19,7 +20,7 @@ import { homeStation, loadDefaultStation, saveDefaultStation } from '../defaultS
 import { loadSavedStations } from '../savedStations';
 import { defaultAfterSetup, defaultStationChoices } from '../setupDefault';
 
-const steps = ['Location', 'Weather Underground', 'Ambient Weather', 'WeatherAPI', 'Stations', 'Finish'] as const;
+const steps = ['Location', 'Weather Underground', 'Ambient Weather', 'WeatherAPI', 'AirNow', 'Stations', 'Finish'] as const;
 const stationIdPattern = /^[A-Za-z0-9]{3,32}$/;
 
 const checkMessages: Record<KeyCheckResult, string> = {
@@ -110,6 +111,8 @@ function SetupPage() {
     const [findFailed, setFindFailed] = useState(false);
     const [weatherApiKey, setWeatherApiKey] = useState('');
     const [removeWeatherApi, setRemoveWeatherApi] = useState(false);
+    const [airNowKey, setAirNowKey] = useState('');
+    const [removeAirNow, setRemoveAirNow] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
     const [addedStations, setAddedStations] = useState<string[]>([]);
     const [newStation, setNewStation] = useState('');
@@ -146,6 +149,7 @@ function SetupPage() {
     const usesWeatherUnderground = !removeWeatherUnderground && (state.hasWeatherUnderground || weatherUndergroundKey.trim() !== '');
     const usesAmbient = ambientAccounts.some(account => !account.remove && (account.saved || hasBothKeys(account)));
     const usesWeatherApi = !removeWeatherApi && (state.hasWeatherApi || weatherApiKey.trim() !== '');
+    const usesAirNow = !removeAirNow && (state.hasAirNow || airNowKey.trim() !== '');
     const ambientHalfEntered = ambientAccounts.some(halfEntered);
 
     // Until the devices are found again, the saved settings stay as they are.
@@ -243,6 +247,7 @@ function SetupPage() {
             zip,
             weatherUndergroundKey: keyToSave(weatherUndergroundKey, removeWeatherUnderground),
             weatherApiKey: keyToSave(weatherApiKey, removeWeatherApi),
+            airNowKey: keyToSave(airNowKey, removeAirNow),
             stationIds: selected,
             ambientAccounts: ambientAccounts.map(keysToSend),
             ambientStations: ambientToSave,
@@ -271,7 +276,7 @@ function SetupPage() {
     }
 
     const canContinue = step === 0 ? /^\d{5}$/.test(zip.trim()) : step === 2 ? !ambientHalfEntered : true;
-    const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi);
+    const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi) || (step === 4 && !usesAirNow);
 
     return (
         <div className="prose setup">
@@ -384,10 +389,26 @@ function SetupPage() {
                             </button>}
                     </>}
 
-                {step === 4 && !usesWeatherUnderground &&
+                {step === 4 &&
+                    <>
+                        <p>
+                            Optional. An AirNow key shows the outdoor air quality measured by monitors near you, and AirNow's
+                            forecast. It stays encrypted on this phone. Without one, the Station page shows Open-Meteo's modelled
+                            air quality instead.
+                        </p>
+                        {state.hasAirNow && !removeAirNow && <p>A key is saved. Leave this blank to keep it.</p>}
+                        {!removeAirNow && <KeyField label="API key" value={airNowKey} onChange={setAirNowKey} />}
+                        {!removeAirNow && <KeyTest key={airNowKey} disabled={airNowKey.trim() === ''} run={() => checkAirNow(airNowKey)} />}
+                        {state.hasAirNow &&
+                            <button type="button" onClick={() => setRemoveAirNow(!removeAirNow)}>
+                                {removeAirNow ? 'Keep saved key' : 'Remove saved key'}
+                            </button>}
+                    </>}
+
+                {step === 5 && !usesWeatherUnderground &&
                     <p>Other stations need a Weather Underground key. Add one later from Settings to choose stations.</p>}
 
-                {step === 4 && usesWeatherUnderground &&
+                {step === 5 && usesWeatherUnderground &&
                     <>
                         <p>Choose the stations to include. You can search for more on the Station page afterwards.</p>
                         <div className="setup-actions">
@@ -411,7 +432,7 @@ function SetupPage() {
                         <button type="button" disabled={!newStation.trim()} onClick={handleAddStation}>Add</button>
                     </>}
 
-                {step === 5 &&
+                {step === 6 &&
                     <>
                         <ul>
                             <li>Location: ZIP {zip.trim()}</li>
@@ -419,6 +440,7 @@ function SetupPage() {
                             {ambientChoices.length > 0 && <li>Other Ambient Weather stations: {ambientChoices.map(station => station.name).join(', ')}</li>}
                             <li>Weather Underground: {usesWeatherUnderground ? `${chosenStations.length} stations and the forecast column` : 'not used'}</li>
                             <li>WeatherAPI.com: {usesWeatherApi ? 'the Storm Forecast row' : 'not used'}</li>
+                            <li>Outdoor air: {usesAirNow ? 'measured by AirNow' : "Open-Meteo's model"}</li>
                             <li>Forecasts, alerts and maps work with or without keys</li>
                         </ul>
                         {defaultChoices.length > 0 &&

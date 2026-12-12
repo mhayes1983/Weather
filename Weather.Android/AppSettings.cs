@@ -28,6 +28,7 @@ public sealed record SetupState(
     bool HasWeatherUnderground,
     bool HasAmbientWeather,
     bool HasWeatherApi,
+    bool HasAirNow,
     List<SetupStation> Stations,
     string AppVersion,
     List<SetupAmbientAccount> AmbientAccounts,
@@ -46,6 +47,7 @@ public sealed record SetupRequest(
     string Zip,
     string? WeatherUndergroundKey,
     string? WeatherApiKey,
+    string? AirNowKey,
     List<string> StationIds,
     List<SetupAmbientKeys> AmbientAccounts,
     List<AmbientStationSetting> AmbientStations);
@@ -67,6 +69,7 @@ public sealed class SettingsStore
     public const string AmbientApiKey = "ambient-api-key";
     public const string AmbientApplicationKey = "ambient-application-key";
     public const string WeatherApiKey = "weatherapi-key";
+    public const string AirNowKey = "airnow-key";
 
     /// <summary>The first Ambient Weather account, whose keys keep the names they had before there were several.</summary>
     public const string PrimaryAmbientAccount = "primary";
