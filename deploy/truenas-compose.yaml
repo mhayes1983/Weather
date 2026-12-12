@@ -20,6 +20,8 @@ services:
       # Weather__AmbientWeather__Stations__0__Zip: "04970"
       # Optional: WeatherAPI.com's row on the Snow Forecast page. Without it, the row says "Needs key".
       # Weather__WeatherApi__ApiKey: "YOUR_WEATHERAPI_KEY"
+      # Optional: AirNow's measured air quality and forecast on the Station page. Without it, the card uses Open-Meteo's model.
+      # Weather__AirNow__ApiKey: "YOUR_AIRNOW_KEY"
       # The dropdown's stations are in appsettings.json. These lines replace entries
       # by position without a rebuild. Weather Underground station IDs are case sensitive.
       # Weather__Stations__0__Id: "KMELISBO29"
