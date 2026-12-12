@@ -127,6 +127,9 @@ function RadarPage({ unit }: RadarPageProps) {
     const [staticVersion, setStaticVersion] = useState(0);
     const [windFailed, setWindFailed] = useState(false);
     const [windIncomplete, setWindIncomplete] = useState(false);
+    // Whether the shown map is still fetching images (after a pan or zoom, say) or reports.
+    const [tilesLoading, setTilesLoading] = useState(false);
+    const [windLoading, setWindLoading] = useState(false);
     const windGroup = useRef<L.LayerGroup>(null);
     // Modes offered only while active, such as hurricanes, once a check has found them.
     const [activeModes, setActiveModes] = useState<MapModeId[]>([]);
@@ -138,6 +141,8 @@ function RadarPage({ unit }: RadarPageProps) {
     const current = selected && frames.includes(selected) ? selected : newest;
     const key = mapLayerKey(mode.id, current, mode.animated ? undefined : staticVersion);
     const tilesFailed = failedTiles.some(failed => failed.key === shown || failed.key === overlayKey(mode));
+    // Until the chosen map's images have loaded, the previous one stays up, so this says so.
+    const loading = mode.kind === 'stations' ? windLoading : shown !== key || tilesLoading;
 
     // One small call when the page opens: hurricanes are offered only while NHC has a cone.
     useEffect(() => {
@@ -314,6 +319,7 @@ function RadarPage({ unit }: RadarPageProps) {
             const area = view.pad(0.5);
             const request = { layer, area };
             pending = request;
+            setWindLoading(true);
             const edges = { west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth() };
             fetchWindReports(layer, edges, controller.signal)
                 .then(({ reports, complete }) => {
@@ -322,6 +328,7 @@ function RadarPage({ unit }: RadarPageProps) {
                     }
 
                     pending = undefined;
+                    setWindLoading(false);
                     loaded = { layer, area, reports };
                     setWindFailed(false);
                     setWindIncomplete(!complete);
@@ -330,6 +337,7 @@ function RadarPage({ unit }: RadarPageProps) {
                 .catch(() => {
                     if (pending === request) {
                         pending = undefined;
+                        setWindLoading(false);
                     }
                     if (!controller.signal.aborted) {
                         setWindFailed(true);
@@ -424,6 +432,13 @@ function RadarPage({ unit }: RadarPageProps) {
             setShown(key);
         }
 
+        // Pans and zooms load more tiles into the layer already shown.
+        const startLoading = () => setTilesLoading(true);
+        const stopLoading = () => setTilesLoading(false);
+        target.on('loading', startLoading);
+        target.on('load', stopLoading);
+        setTilesLoading(target.isLoading());
+
         if (target.isLoading()) {
             target.once('load', reveal);
         } else {
@@ -432,6 +447,8 @@ function RadarPage({ unit }: RadarPageProps) {
 
         return () => {
             target.off('load', reveal);
+            target.off('loading', startLoading);
+            target.off('load', stopLoading);
         };
     }, [mode, key, current, frames, playing, staticVersion]);
 
@@ -541,7 +558,16 @@ function RadarPage({ unit }: RadarPageProps) {
             {windIncomplete && !windFailed && mode.kind === 'stations' &&
                 <p className="error" role="status">There are too many stations around this view to show them all, so some are missing. Zoom in to see every station.</p>}
 
-            <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
+            <div className="radar-map-frame">
+                <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
+                <div className="radar-loading-status" role="status">
+                    {loading &&
+                        <span className="radar-loading">
+                            <span className="radar-spinner" aria-hidden="true" />
+                            Loading {mode.label.toLowerCase()}…
+                        </span>}
+                </div>
+            </div>
 
             {frames.length > 1 && current &&
                 <label className="radar-slider">

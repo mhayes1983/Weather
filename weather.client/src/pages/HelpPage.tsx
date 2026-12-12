@@ -129,7 +129,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>Only the first six on the Now row are measured or scanned; the others are analyses and forecasts, and none of the newer ones animate.</p>
             <p>
                 Use the area buttons to jump to a region, <strong>Play</strong> to animate recent images, or the slider to pick a
-                time. The map always starts on Radar.
+                time. The map always starts on Radar. While a map is still loading, the one before stays up and a Loading badge shows over it.
             </p>
 
             <h2>Temperature Forecast</h2>
