@@ -90,7 +90,15 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                     today's high and low and when it was read), the IDs of alerts it has already shown, so each notifies once,
                     and these settings, including your summary time.
                 </li>
-                <li>Uninstalling the app removes all of this. You can also remove your keys from Data &amp; keys in Settings.</li>
+                <li>
+                    <strong>Use my location</strong> in setup asks Android for your approximate location once. Android's
+                    geocoder, which may send it to Google, turns it into a ZIP code. Only the ZIP code is kept.
+                </li>
+                <li>
+                    <strong>Export settings</strong> writes your choices, without keys, to a file in your Downloads folder.
+                    It stays on your phone unless you share it. <strong>Import settings</strong> only reads the file you pick.
+                </li>
+                <li>Uninstalling the app removes all of this, apart from any settings file you exported. You can also remove your keys from Data &amp; keys in Settings.</li>
             </ul>
 
             <h2>Changes</h2>

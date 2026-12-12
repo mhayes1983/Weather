@@ -252,6 +252,12 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 is sent.
             </p>
             <p>
+                <strong>Use my location</strong> in setup fills in your ZIP code from your approximate location. In
+                the <strong>Phone</strong> section, <strong>Export settings</strong> saves your stations, names, layouts,
+                storm towns and settings to a file in Downloads (Android 10 and later), without keys, and <strong>Import settings</strong> reads one
+                back, on this phone or another. On Android 12 and later, the Auto theme uses your wallpaper's colours.
+            </p>
+            <p>
                 In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings
                 come fresh after a minute, while forecasts keep the copy the app already has for up to an hour.
             </p>

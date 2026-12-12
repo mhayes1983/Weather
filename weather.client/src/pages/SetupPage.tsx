@@ -8,6 +8,7 @@ import {
     type ForecastService,
     checkWeatherApi,
     checkWeatherUnderground,
+    getLocationZip,
     getSetupState,
     listAmbientStations,
     primaryAmbientAccount,
@@ -159,6 +160,7 @@ function SetupPage() {
     const [newStation, setNewStation] = useState('');
     const [defaultStation, setDefaultStation] = useState(loadDefaultStation);
     const [saving, setSaving] = useState(false);
+    const [locating, setLocating] = useState(false);
     const [error, setError] = useState<string>();
 
     useEffect(() => {
@@ -329,6 +331,21 @@ function SetupPage() {
         setStep(step + 1);
     }
 
+    function useMyLocation() {
+        setLocating(true);
+        setError(undefined);
+        getLocationZip()
+            .then(result => {
+                if (result.zip) {
+                    setZip(result.zip);
+                } else {
+                    setError(result.error ?? "Your location couldn't be found. Enter a ZIP code instead.");
+                }
+            })
+            .catch(() => setError("Your location couldn't be found. Enter a ZIP code instead."))
+            .finally(() => setLocating(false));
+    }
+
     const canContinue = step === 0 ? /^\d{5}$/.test(zip.trim()) : step === 2 ? !ambientHalfEntered : true;
     const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi) || (step === 4 && !usesAirNow) || (step === 5 && servicesUsed.length === 0);
 
@@ -349,6 +366,10 @@ function SetupPage() {
                             ZIP code
                             <input type="text" inputMode="numeric" maxLength={5} value={zip} autoComplete="off" onChange={event => setZip(event.target.value)} />
                         </label>
+                        <button type="button" className="setup-locate" disabled={locating} onClick={useMyLocation}>
+                            {locating ? 'Finding your location…' : 'Use my location'}
+                        </button>
+                        <p>Fills in the ZIP code from your approximate location, once. The location isn't kept.</p>
                     </>}
 
                 {step === 1 &&

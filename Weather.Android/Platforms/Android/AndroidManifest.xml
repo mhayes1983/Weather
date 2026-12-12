@@ -6,4 +6,6 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<!-- Asked for only when alert notifications are turned on in Settings. -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- Asked for only when "Use my location" is pressed in setup. Approximate only. -->
+	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 </manifest>
