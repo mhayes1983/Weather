@@ -79,6 +79,10 @@ export function currentSetup() {
 export interface PhoneSettings {
     alertsEnabled: boolean;
     notificationsAllowed: boolean;
+    statusBarEnabled: boolean;
+    morningEnabled: boolean;
+    /** HH:mm in the phone's local time. */
+    morningTime: string;
 }
 
 /**
@@ -93,10 +97,21 @@ export async function getPhoneSettings() {
     return JSON.parse(await window.HybridWebView.InvokeDotNet('GetPhoneSettings') as string) as PhoneSettings;
 }
 
-/** Turning alerts on asks Android for permission to notify, if it hasn't been given. */
-export async function setAlertNotifications(enabled: boolean) {
-    const result = await window.HybridWebView.InvokeDotNet('SetAlertNotifications', [enabled ? 'true' : 'false']);
-    return JSON.parse(result as string) as PhoneSettings;
+async function setPhoneSetting(method: string, args: string[]) {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet(method, args) as string) as PhoneSettings;
+}
+
+/** Turning any of these on asks Android for permission to notify, if it hasn't been given. */
+export function setAlertNotifications(enabled: boolean) {
+    return setPhoneSetting('SetAlertNotifications', [String(enabled)]);
+}
+
+export function setStatusBar(enabled: boolean) {
+    return setPhoneSetting('SetStatusBar', [String(enabled)]);
+}
+
+export function setMorningSummary(enabled: boolean, time: string) {
+    return setPhoneSetting('SetMorningSummary', [String(enabled), time]);
 }
 
 export function getSetupState() {

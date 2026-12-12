@@ -7,7 +7,7 @@ import type { Unit } from '../temperature';
 import type { Theme } from '../theme';
 import type { Route } from '../useRoute';
 
-const PhoneAlerts = import.meta.env.MODE === 'app' ? lazy(() => import('./PhoneAlerts')) : null;
+const PhoneSettings = import.meta.env.MODE === 'app' ? lazy(() => import('./PhoneSettings')) : null;
 
 interface SettingsPanelProps {
     theme: Theme;
@@ -29,7 +29,7 @@ function SettingsPanel({ theme, onThemeChange, unit, onUnitChange, onNavigate }:
                 <span>Temperature</span>
                 <UnitToggle unit={unit} onChange={onUnitChange} />
             </div>
-            {PhoneAlerts && <Suspense fallback={null}><PhoneAlerts /></Suspense>}
+            {PhoneSettings && <Suspense fallback={null}><PhoneSettings /></Suspense>}
             {isApp && <RouteLink route="/setup" onNavigate={onNavigate}>Data &amp; keys</RouteLink>}
             {isApp && currentSetup()?.appVersion && <p className="settings-version">Version {currentSetup()?.appVersion}</p>}
         </section>

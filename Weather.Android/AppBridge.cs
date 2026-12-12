@@ -44,26 +44,64 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
         var context = Android.App.Application.Context;
         WeatherWidget.Redraw(context);
+        StatusBarTemperature.Update(context, phone);
         PhoneWork.Schedule(context, refreshNow: changed);
     }
 
-    /// <summary>Whether alert notifications are on, and whether Android lets the app post them.</summary>
+    /// <summary>The phone's notification settings, and whether Android lets the app post notifications.</summary>
     public string GetPhoneSettings() =>
-        JsonSerializer.Serialize(new PhoneSettings(phone.AlertsEnabled, AlertNotifier.CanNotify(Android.App.Application.Context)), AppJson.Default.PhoneSettings);
+        JsonSerializer.Serialize(
+            new PhoneSettings(
+                phone.AlertsEnabled,
+                AlertNotifier.CanNotify(Android.App.Application.Context),
+                phone.StatusBarEnabled,
+                phone.MorningEnabled,
+                phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+            AppJson.Default.PhoneSettings);
 
     /// <summary>Turning alerts on asks for permission to notify, on Android 13 and later, at that moment.</summary>
     public async Task<string> SetAlertNotifications(string value)
     {
         var enabled = value == "true";
+        await AskToNotifyAsync(enabled);
+        phone.AlertsEnabled = enabled;
+        PhoneWork.Schedule(Android.App.Application.Context, refreshNow: enabled);
+        return GetPhoneSettings();
+    }
+
+    /// <summary>The temperature in the status bar, drawn from the widget's values and refreshed with them.</summary>
+    public async Task<string> SetStatusBar(string value)
+    {
+        var enabled = value == "true";
+        await AskToNotifyAsync(enabled);
+        phone.StatusBarEnabled = enabled;
         var context = Android.App.Application.Context;
-        if (enabled && !AlertNotifier.CanNotify(context))
+        StatusBarTemperature.Update(context, phone);
+        PhoneWork.Schedule(context, refreshNow: enabled);
+        return GetPhoneSettings();
+    }
+
+    /// <summary>The morning summary and its time, as HH:mm in the phone's local time.</summary>
+    public async Task<string> SetMorningSummary(string value, string time)
+    {
+        var enabled = value == "true";
+        await AskToNotifyAsync(enabled);
+        phone.MorningEnabled = enabled;
+        if (TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+        {
+            phone.MorningTime = at;
+        }
+
+        MorningSummary.Schedule(Android.App.Application.Context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
+        return GetPhoneSettings();
+    }
+
+    private static async Task AskToNotifyAsync(bool enabling)
+    {
+        if (enabling && !AlertNotifier.CanNotify(Android.App.Application.Context))
         {
             await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.PostNotifications>);
         }
-
-        phone.AlertsEnabled = enabled;
-        PhoneWork.Schedule(context, refreshNow: enabled);
-        return GetPhoneSettings();
     }
 
     /// <summary>Returns the status code, a newline, then the JSON body.</summary>

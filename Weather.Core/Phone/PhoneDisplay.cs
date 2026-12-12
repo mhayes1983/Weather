@@ -1,3 +1,4 @@
+using System.Globalization;
 using Weather.Core.Models;
 
 namespace Weather.Core.Phone;
@@ -75,5 +76,61 @@ public static class PhoneDisplay
                 && !(alert.Replaces?.Any(id => seen.TryGetValue(id, out var seenEvent) && seenEvent == alert.Event) ?? false))
             .ToList();
         return (notify, alerts.DistinctBy(alert => alert.Id).ToDictionary(alert => alert.Id, alert => alert.Event));
+    }
+
+    /// <summary>
+    /// The morning summary: today's sky, high and low, any snow or likely rain, and the alerts. Temperatures are
+    /// °F here, so <paramref name="degrees"/> formats them in the person's unit. A failed alert check says so,
+    /// because a summary that leaves alerts out must never read as "no alerts".
+    /// </summary>
+    public static (string Title, string Text) MorningSummary(
+        string stationName,
+        DailyForecastReport? forecast,
+        AlertReport? alerts,
+        Func<double, string> degrees)
+    {
+        var parts = new List<string>();
+        if (forecast is { Status: SourceStatus.Ok, Today: { } today } && forecast.Days.FirstOrDefault(day => day.Date == today) is { } day)
+        {
+            var temperatures = (day.HighF, day.LowF) switch
+            {
+                ({ } high, { } low) => $", high {degrees(high)}, low {degrees(low)}",
+                ({ } high, null) => $", high {degrees(high)}",
+                (null, { } low) => $", low {degrees(low)}",
+                _ => "",
+            };
+            parts.Add($"{day.Conditions}{temperatures}.");
+
+            if (day.SnowIn is >= 0.1 and var snow)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"Snow about {snow:0.#} in."));
+            }
+            else if (day.PrecipChancePercent is >= 30 and var chance)
+            {
+                parts.Add(day.PrecipIn is >= 0.01 and var rain
+                    ? string.Create(CultureInfo.InvariantCulture, $"{chance}% chance of rain, about {rain:0.##} in.")
+                    : $"{chance}% chance of rain.");
+            }
+        }
+        else
+        {
+            parts.Add("Today's forecast couldn't be loaded.");
+        }
+
+        parts.Add(alerts switch
+        {
+            { Status: SourceStatus.Ok, Alerts.Count: 0 } => "No alerts.",
+            { Status: SourceStatus.Ok } => $"Alerts: {string.Join(", ", alerts.Alerts.Select(alert => alert.Event).Distinct())}.",
+            _ => "Alerts couldn't be checked.",
+        });
+
+        return ($"{stationName} today", string.Join(' ', parts));
+    }
+
+    /// <summary>How long until the next <paramref name="time"/>, today if it's still ahead, otherwise tomorrow.</summary>
+    public static TimeSpan UntilNext(DateTime now, TimeOnly time)
+    {
+        var next = now.Date + time.ToTimeSpan();
+        return (next > now ? next : next.AddDays(1)) - now;
     }
 }

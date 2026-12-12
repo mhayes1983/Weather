@@ -62,7 +62,12 @@ public sealed record SetupRequest(
 
 public sealed record SetupResult(bool Ok, string? Error);
 
-public sealed record PhoneSettings(bool AlertsEnabled, bool NotificationsAllowed);
+public sealed record PhoneSettings(
+    bool AlertsEnabled,
+    bool NotificationsAllowed,
+    bool StatusBarEnabled,
+    bool MorningEnabled,
+    string MorningTime);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AppSettings))]

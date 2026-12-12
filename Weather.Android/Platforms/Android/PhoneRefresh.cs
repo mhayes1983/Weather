@@ -51,6 +51,7 @@ public static class PhoneRefresh
             }
 
             WeatherWidget.Redraw(context);
+            StatusBarTemperature.Update(context, state);
         }
         finally
         {

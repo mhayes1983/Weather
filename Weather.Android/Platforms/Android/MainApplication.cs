@@ -14,5 +14,6 @@ public class MainApplication(IntPtr handle, JniHandleOwnership ownership) : Maui
 
         // Keeps the refresh scheduled across updates, or stops it if nothing needs it any more.
         PhoneWork.Schedule(this);
+        MorningSummary.Schedule(this, IPlatformApplication.Current!.Services.GetRequiredService<PhoneState>(), AndroidX.Work.ExistingWorkPolicy.Keep!);
     }
 }

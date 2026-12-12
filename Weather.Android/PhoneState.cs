@@ -14,6 +14,9 @@ public sealed class PhoneState
     private const string StationNameName = "phone-station-name";
     private const string CelsiusName = "phone-celsius";
     private const string AlertsEnabledName = "phone-alerts";
+    private const string StatusBarName = "phone-status-bar";
+    private const string MorningName = "phone-morning";
+    private const string MorningTimeName = "phone-morning-time";
     private const string SeenAlertsName = "phone-seen-alerts";
     private const string TemperatureName = "widget-temperature-f";
     private const string IconName = "widget-icon";
@@ -49,6 +52,27 @@ public sealed class PhoneState
     {
         get => Store.Get(AlertsEnabledName, false);
         set => Store.Set(AlertsEnabledName, value);
+    }
+
+    public bool StatusBarEnabled
+    {
+        get => Store.Get(StatusBarName, false);
+        set => Store.Set(StatusBarName, value);
+    }
+
+    public bool MorningEnabled
+    {
+        get => Store.Get(MorningName, false);
+        set => Store.Set(MorningName, value);
+    }
+
+    /// <summary>When the morning summary comes, in the phone's local time; 7:00 unless changed.</summary>
+    public TimeOnly MorningTime
+    {
+        get => TimeOnly.TryParseExact(Store.Get(MorningTimeName, ""), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time
+            : new TimeOnly(7, 0);
+        set => Store.Set(MorningTimeName, value.ToString("HH:mm", CultureInfo.InvariantCulture));
     }
 
     /// <summary>The alerts already notified: each ID with its event, one per line, so an update can be told from an upgrade.</summary>
