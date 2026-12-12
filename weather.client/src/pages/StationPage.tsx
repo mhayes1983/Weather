@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchStation, type StationReport } from '../api/station';
+import { fetchStation, fetchStationWeek, type StationReport, type StationWeekHistory } from '../api/station';
 import { stationWarnings } from '../stationCards';
 import { stationName } from '../stationNames';
 import CurrentConditions from '../components/CurrentConditions';
@@ -11,6 +11,8 @@ import type { Unit } from '../temperature';
 import type { Route } from '../useRoute';
 
 const refreshMs = 60_000;
+// The server keeps a week for 30 minutes, so asking more often would only return the same one.
+const weekRefreshMs = 30 * 60_000;
 
 interface StationPageProps {
     selected: string;
@@ -23,13 +25,55 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     const [report, setReport] = useState<StationReport>();
     const [error, setError] = useState<string>();
     const [shownStation, setShownStation] = useState(selected);
+    // The week loads only when chosen, and isn't saved, so every visit starts on the last 24 hours.
+    const [showWeek, setShowWeek] = useState(false);
+    const [week, setWeek] = useState<StationWeekHistory>();
+    const [weekError, setWeekError] = useState<string>();
 
     // Clearing the report stops old readings appearing under the new station.
     if (selected !== shownStation) {
         setShownStation(selected);
         setReport(undefined);
         setError(undefined);
+        setShowWeek(false);
+        setWeek(undefined);
+        setWeekError(undefined);
     }
+
+    useEffect(() => {
+        if (!showWeek) {
+            return;
+        }
+
+        const controller = new AbortController();
+
+        function loadWeek() {
+            fetchStationWeek(selected, controller.signal)
+                .then(data => {
+                    setWeek(data);
+                    setWeekError(undefined);
+                })
+                .catch((reason: Error) => {
+                    if (!controller.signal.aborted) {
+                        setWeekError(reason.message);
+                    }
+                });
+        }
+
+        function loadWeekIfVisible() {
+            if (!document.hidden) {
+                loadWeek();
+            }
+        }
+
+        loadWeek();
+        const timer = window.setInterval(loadWeekIfVisible, weekRefreshMs);
+
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+        };
+    }, [selected, showWeek]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -65,9 +109,11 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     }, [selected]);
 
     const current = report?.current;
-    const history = report?.history ?? [];
-    const range = report?.historyRange === 'Today' ? 'today' : 'last 24 hours';
-    const maxGapMinutes = report?.historyMaxGapMinutes ?? 30;
+    const history = showWeek ? week?.history ?? [] : report?.history ?? [];
+    const range = showWeek ? 'last 7 days' : report?.historyRange === 'Today' ? 'today' : 'last 24 hours';
+    const maxGapMinutes = (showWeek ? week?.historyMaxGapMinutes : report?.historyMaxGapMinutes) ?? 30;
+    // An Ok week with a message is last good data, which must say so like any other.
+    const weekMessage = showWeek ? weekError ?? week?.message : null;
     const warnings = current ? stationWarnings(current) : [];
 
     return (
@@ -91,11 +137,24 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
                     reading={current}
                     sky={report.sky}
                     trends={report.trends}
+                    derived={report.derived ?? null}
                     range={report.historyRange}
                     unit={unit}
                 />}
 
-            {report?.historyMessage && <p className="error" role="alert">History: {report.historyMessage}</p>}
+            {report?.historyMessage && !showWeek && <p className="error" role="alert">History: {report.historyMessage}</p>}
+            {report && report.status !== 'NeedsKey' &&
+                <div className="chart-span" role="group" aria-label="Chart range">
+                    <button type="button" aria-pressed={!showWeek} onClick={() => setShowWeek(false)}>
+                        {report.historyRange === 'Today' ? 'Today' : '24 hours'}
+                    </button>
+                    <button type="button" aria-pressed={showWeek} onClick={() => setShowWeek(true)}>7 days</button>
+                </div>}
+            {weekMessage && <p className="error" role="alert">7-day history: {weekMessage}</p>}
+            {showWeek && !week && !weekError && <p>Loading 7 days…</p>}
+            {/* The week is cached for up to 30 minutes, so its newest point says how current it is. */}
+            {showWeek && week && week.history.length > 0 &&
+                <p className="location">7 days up to {new Date(week.history[week.history.length - 1].time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>}
             {history.length > 0 && <StationCharts history={history} range={range} unit={unit} maxGapMinutes={maxGapMinutes} />}
 
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}

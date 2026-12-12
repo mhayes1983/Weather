@@ -11,6 +11,11 @@ public sealed class AmbientWeatherStation : IWeatherStation
 
     private const int HistoryPoints = 288;
     private static readonly TimeSpan HistoryWindow = TimeSpan.FromHours(24);
+    private static readonly TimeSpan WeekWindow = TimeSpan.FromDays(7);
+
+    // A week is 7 full pages; the spare covers records repeated at page edges.
+    private const int MaxWeekPages = 9;
+    private static readonly TimeSpan RecordStep = TimeSpan.FromMinutes(5);
 
     private readonly AmbientCatalog _catalog;
     private readonly AmbientDevice? _device;
@@ -240,12 +245,63 @@ public sealed class AmbientWeatherStation : IWeatherStation
     {
         // History needs only the MAC address, so a station found when read reuses the device it last found.
         var device = _device ?? _lastFound ?? await FindDeviceAsync(cancellationToken);
-        using var document = JsonDocument.Parse(await device.Account.GetHistoryAsync(
-            device.MacAddress,
-            $"&limit={HistoryPoints}",
-            cancellationToken));
+        var json = await device.Account.GetHistoryAsync(device.MacAddress, $"&limit={HistoryPoints}", cancellationToken);
 
         var since = _catalog.Time.GetUtcNow() - HistoryWindow;
+        return ReadHistory(json)
+            .Where(point => point.Time >= since)
+            .OrderBy(point => point.Time)
+            .ToList();
+    }
+
+    public bool HasWeekHistory => true;
+
+    public bool WeekHistoryExtendsRecent => true;
+
+    /// <summary>
+    /// Ambient gives 288 records a call (a day at 5-minute steps), newest first, so a week pages
+    /// back by `endDate` through the account's queue, which keeps to one call a second.
+    /// </summary>
+    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken)
+    {
+        var device = _device ?? _lastFound ?? await FindDeviceAsync(cancellationToken);
+        var since = _catalog.Time.GetUtcNow() - WeekWindow;
+
+        // The 24 hours the page already has are the first page, so paging starts before them.
+        var points = recent.ToList();
+        long? endDate = points.Count > 0 ? points.Min(point => point.Time).ToUnixTimeMilliseconds() : null;
+
+        for (var page = 0; page < MaxWeekPages; page++)
+        {
+            var query = endDate is { } end ? $"&limit={HistoryPoints}&endDate={end}" : $"&limit={HistoryPoints}";
+            var batch = ReadHistory(await device.Account.GetHistoryAsync(device.MacAddress, query, cancellationToken));
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            points.AddRange(batch);
+            var oldest = batch.Min(point => point.Time);
+            // Within one 5-minute step of the start is a whole week, without a call for one record.
+            if (oldest <= since + RecordStep || batch.Count < HistoryPoints)
+            {
+                break;
+            }
+
+            endDate = oldest.ToUnixTimeMilliseconds();
+        }
+
+        // Pages can share the record at their edge.
+        return points
+            .Where(point => point.Time >= since)
+            .DistinctBy(point => point.Time)
+            .OrderBy(point => point.Time)
+            .ToList();
+    }
+
+    private static List<StationHistoryPoint> ReadHistory(string json)
+    {
+        using var document = JsonDocument.Parse(json);
         return document.RootElement.EnumerateArray()
             .Select(data => new StationHistoryPoint(
                 ObservedAt(data),
@@ -259,8 +315,6 @@ public sealed class AmbientWeatherStation : IWeatherStation
                 Number(data, "uv"),
                 Number(data, "solarradiation"),
                 Number(data, "tempinf")))
-            .Where(point => point.Time >= since)
-            .OrderBy(point => point.Time)
             .ToList();
     }
 

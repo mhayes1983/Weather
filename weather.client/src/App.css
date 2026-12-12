@@ -831,6 +831,19 @@ thead th.measure-header {
     color: var(--text-strong);
 }
 
+/* 24 hours or 7 days, in the same style as the Storm Forecast's views. */
+.chart-span {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.chart-span button[aria-pressed='true'] {
+    color: var(--bg);
+    background: var(--text-strong);
+    border-color: var(--text-strong);
+}
+
 .station-cards,
 .station-charts {
     display: grid;

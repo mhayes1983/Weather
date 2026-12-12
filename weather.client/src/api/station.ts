@@ -103,6 +103,24 @@ export interface CurrentSky {
     icon: string;
 }
 
+/** Degree days use the trends' high and low, so they cover the charts' range. */
+export interface StationDerived {
+    wetBulbF: number | null;
+    cloudBaseFt: number | null;
+    heatingDegreeDays: number | null;
+    coolingDegreeDays: number | null;
+    /** Only from May to September. */
+    growingDegreeDays: number | null;
+}
+
+export interface StationWeekHistory {
+    status: StationStatus;
+    message: string | null;
+    generatedAt: string;
+    history: StationHistoryPoint[];
+    historyMaxGapMinutes: number;
+}
+
 export type PressureTrend = 'RisingRapidly' | 'Rising' | 'Steady' | 'Falling' | 'FallingRapidly';
 
 /** The high and low cover the history's range, and the pressure change is over 3 hours. */
@@ -128,6 +146,7 @@ export interface StationReport {
     historyMaxGapMinutes: number;
     sky: CurrentSky | null;
     trends: StationTrends | null;
+    derived?: StationDerived | null;
 }
 
 export interface StationMatch {
@@ -156,6 +175,16 @@ export async function fetchStations(signal: AbortSignal): Promise<StationSummary
     }
 
     return await response.json() as StationSummary[];
+}
+
+/** The last 7 days, asked for only when shown, so the minute refresh stays small. */
+export async function fetchStationWeek(id: string, signal: AbortSignal): Promise<StationWeekHistory> {
+    const response = await fetch(`/api/station/history?id=${encodeURIComponent(id)}`, { signal });
+    if (!response.ok) {
+        throw new Error('The 7-day history could not be loaded.');
+    }
+
+    return await response.json() as StationWeekHistory;
 }
 
 export async function fetchStation(id: string, signal: AbortSignal): Promise<StationReport> {

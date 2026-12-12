@@ -103,12 +103,35 @@ public sealed record StationReport(
     bool Modelled = false,
     int HistoryMaxGapMinutes = StationReport.DefaultHistoryMaxGapMinutes,
     CurrentSky? Sky = null,
-    StationTrends? Trends = null)
+    StationTrends? Trends = null,
+    StationDerived? Derived = null)
 {
     public const int DefaultHistoryMaxGapMinutes = 30;
 }
 
 public sealed record CurrentSky(string Conditions, string Icon);
+
+/// <summary>
+/// Worked out from the reading and the trends. Degree days use the trends' high and low, so they
+/// cover the same range as the charts. Growing degree days are given only from May to September.
+/// </summary>
+public sealed record StationDerived(
+    double? WetBulbF,
+    double? CloudBaseFt,
+    double? HeatingDegreeDays,
+    double? CoolingDegreeDays,
+    double? GrowingDegreeDays);
+
+/// <summary>
+/// A station's last 7 days, fetched only when asked for, so the minute refresh stays small.
+/// A <see cref="Message"/> with an Ok status means it's last good data, which must be shown as such.
+/// </summary>
+public sealed record StationWeekHistory(
+    StationStatus Status,
+    string? Message,
+    DateTimeOffset GeneratedAt,
+    IReadOnlyList<StationHistoryPoint> History,
+    int HistoryMaxGapMinutes = StationReport.DefaultHistoryMaxGapMinutes);
 
 public enum PressureTrend
 {

@@ -43,6 +43,7 @@ public sealed class LocalApi(
                 "/api/stations" => await GetStationsAsync(cancellationToken),
                 "/api/stations/lookup" => await LookUpAsync(value("q"), value("source")),
                 "/api/station" => await GetStationAsync(value("id")),
+                "/api/station/history" => await GetStationWeekAsync(value("id")),
                 "/api/alerts" => await GetAlertsAsync(value("station")),
                 "/api/daily-forecast" => await GetDailyForecastAsync(value("station")),
                 "/api/discussion" => await GetDiscussionAsync(value("station")),
@@ -145,6 +146,11 @@ public sealed class LocalApi(
     private async Task<LocalApiResponse> GetStationAsync(string? id) =>
         await stations.GetReportAsync(Station(id)) is { } report
             ? Ok(report, LocalApiJson.Default.StationReport)
+            : InvalidStation();
+
+    private async Task<LocalApiResponse> GetStationWeekAsync(string? id) =>
+        await stations.GetWeekHistoryAsync(Station(id)) is { } history
+            ? Ok(history, LocalApiJson.Default.StationWeekHistory)
             : InvalidStation();
 
     private async Task<LocalApiResponse> GetAlertsAsync(string? station) =>

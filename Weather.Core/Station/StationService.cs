@@ -47,6 +47,9 @@ public sealed class StationService(
         var trends = status == StationStatus.Ok && current.Value is not null
             ? TrendCalculator.From(current.Value, history.Value ?? [])
             : null;
+        var derived = status == StationStatus.Ok && current.Value is not null
+            ? DerivedReadings.From(current.Value, trends)
+            : null;
 
         return new StationReport(
             status,
@@ -60,7 +63,53 @@ public sealed class StationService(
             station.Modelled,
             station.HistoryMaxGapMinutes,
             sky,
-            trends);
+            trends,
+            derived);
+    }
+
+    /// <summary>Returns null when the ID is badly formed.</summary>
+    public async Task<StationWeekHistory?> GetWeekHistoryAsync(string? id = null)
+    {
+        var station = await directory.FindAsync(id);
+        if (station is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (!station.HasKeys)
+        {
+            return new StationWeekHistory(StationStatus.NeedsKey, "Needs key", now, []);
+        }
+
+        if (!station.HasWeekHistory)
+        {
+            return new StationWeekHistory(StationStatus.Error, $"{station.Source} doesn't give a week of history for this station.", now, []);
+        }
+
+        // The page's own history is usually cached already, so a station that pages back can start
+        // where it ends. Last good data isn't used, because the week would then have a gap.
+        IReadOnlyList<StationHistoryPoint> latest = [];
+        if (station.WeekHistoryExtendsRecent)
+        {
+            var recent = await GetAsync(station, "history", station.HistoryCacheDuration, station.GetHistoryAsync);
+            latest = recent.Message is null ? recent.Value ?? [] : [];
+        }
+
+        // Ambient Weather pages back a day a call at one call a second, so this gets longer than a reading.
+        var week = await GetAsync(
+            station,
+            "week",
+            station.WeekHistoryCacheDuration,
+            token => station.GetWeekHistoryAsync(latest, token),
+            TimeSpan.FromSeconds(options.Value.WeekHistoryTimeoutSeconds));
+
+        return new StationWeekHistory(
+            week.Value is null ? StationStatus.Error : StationStatus.Ok,
+            week.Message,
+            now,
+            week.Value ?? [],
+            station.WeekHistoryMaxGapMinutes);
     }
 
     /// <summary>The latest reading, from the same cache as the station's page.</summary>
@@ -77,7 +126,8 @@ public sealed class StationService(
         IWeatherStation station,
         string name,
         TimeSpan ttl,
-        Func<CancellationToken, Task<T>> fetch) where T : class =>
+        Func<CancellationToken, Task<T>> fetch,
+        TimeSpan? timeoutAfter = null) where T : class =>
         cache.GetOrCreateAsync(
             $"station:{station.Id}:{name}",
             async () =>
@@ -85,7 +135,7 @@ public sealed class StationService(
                 var lastGoodKey = $"last-good:station:{station.Id}:{name}";
 
                 // The result is shared through the cache, so this has its own timeout.
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
+                using var timeout = new CancellationTokenSource(timeoutAfter ?? TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
                 try
                 {
                     var value = await fetch(timeout.Token);

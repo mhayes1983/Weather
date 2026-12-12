@@ -24,7 +24,7 @@ public sealed class OpenMeteoStation(
     private const string Query =
         "&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,precipitation,uv_index,shortwave_radiation"
         + "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,pressure_msl,precipitation,relative_humidity_2m,dew_point_2m"
-        + "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime&past_days=1&forecast_days=1";
+        + "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime&forecast_days=1";
     private const double InHgPerHpa = 0.02953;
     private static readonly TimeSpan HistoryLength = TimeSpan.FromHours(24);
 
@@ -96,20 +96,30 @@ public sealed class OpenMeteoStation(
         };
     }
 
-    public async Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken) =>
+        GetHoursAsync(1, HistoryLength, cancellationToken);
+
+    public bool HasWeekHistory => true;
+
+    public TimeSpan WeekHistoryCacheDuration => HistoryCacheDuration;
+
+    public Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken) =>
+        GetHoursAsync(7, TimeSpan.FromDays(7), cancellationToken);
+
+    private async Task<IReadOnlyList<StationHistoryPoint>> GetHoursAsync(int pastDays, TimeSpan length, CancellationToken cancellationToken)
     {
         var location = await locations.ResolveAsync(zip, cancellationToken);
-        using var document = await GetDocumentAsync(location, cancellationToken);
+        using var document = await GetDocumentAsync(location, cancellationToken, pastDays);
 
         var now = timeProvider.GetUtcNow();
         return ReadHours(document)
-            .Where(point => point.Time > now - HistoryLength && point.Time <= now)
+            .Where(point => point.Time > now - length && point.Time <= now)
             .ToList();
     }
 
-    private async Task<JsonDocument> GetDocumentAsync(ForecastLocation location, CancellationToken cancellationToken)
+    private async Task<JsonDocument> GetDocumentAsync(ForecastLocation location, CancellationToken cancellationToken, int pastDays = 1)
     {
-        var url = string.Create(CultureInfo.InvariantCulture, $"{Endpoint}?latitude={location.Latitude}&longitude={location.Longitude}{Query}");
+        var url = string.Create(CultureInfo.InvariantCulture, $"{Endpoint}?latitude={location.Latitude}&longitude={location.Longitude}{Query}&past_days={pastDays}");
 
         var client = httpClientFactory.CreateClient(WeatherHttp.ClientName);
         return JsonDocument.Parse(await client.GetStringAsync(url, cancellationToken));

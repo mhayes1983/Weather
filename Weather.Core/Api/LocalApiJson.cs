@@ -10,6 +10,7 @@ namespace Weather.Core.Api;
 [JsonSerializable(typeof(IReadOnlyList<StationSummary>))]
 [JsonSerializable(typeof(StationMatch))]
 [JsonSerializable(typeof(StationReport))]
+[JsonSerializable(typeof(StationWeekHistory))]
 [JsonSerializable(typeof(AlertReport))]
 [JsonSerializable(typeof(DailyForecastReport))]
 [JsonSerializable(typeof(ForecastDayDetail))]

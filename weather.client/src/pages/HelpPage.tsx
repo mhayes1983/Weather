@@ -30,6 +30,13 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 the station's area, so it can occasionally differ from what the station measures.
             </p>
             <p>
+                Some readings are worked out from the others. Wet bulb is the temperature the air can cool to by evaporation. The cloud base is an estimate
+                for fair-weather cumulus, 1,000 feet for every 4.4°F between the temperature and the dew point. Heating and cooling degree days compare
+                the middle of the high and low with 65°F, and growing degree days, from May to September, compare it with 50°F, capping the high at
+                86°F. They cover the charts' period, so they're a guide rather than an official daily count. Press <strong>7 days</strong> above the
+                charts to see the last week; it loads only when pressed, and the page starts on the shorter range each visit.
+            </p>
+            <p>
                 Every station on each Ambient Weather account appears in the station list, with the first as the home station.
                 Each can have its own name and ZIP code, which sets where its forecast, alerts and almanac come from; a station
                 other than home without a ZIP code shows readings only. Under <strong>Change station</strong>,{' '}
