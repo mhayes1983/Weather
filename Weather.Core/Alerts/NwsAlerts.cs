@@ -37,7 +37,22 @@ public sealed class NwsAlerts(IHttpClientFactory httpClientFactory, TimeProvider
         Text(properties, "description"),
         Text(properties, "instruction"),
         Text(properties, "onset") ?? Text(properties, "effective"),
-        Text(properties, "ends"));
+        Text(properties, "ends"),
+        Replaced(properties));
+
+    /// <summary>
+    /// An update (extended, changed or upgraded wording) gets a new ID and lists the messages it replaces in
+    /// <c>references</c>, so the app can tell it from a new alert. Null for anything but an update.
+    /// </summary>
+    private static IReadOnlyList<string>? Replaced(JsonElement properties) =>
+        Text(properties, "messageType") == "Update"
+        && properties.TryGetProperty("references", out var references)
+        && references.ValueKind == JsonValueKind.Array
+            ? references.EnumerateArray()
+                .Select(reference => reference.TryGetProperty("identifier", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null)
+                .OfType<string>()
+                .ToList()
+            : null;
 
     private static int SeverityRank(string severity)
     {

@@ -1,11 +1,12 @@
 using System.Globalization;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
 /// <summary>
 /// What the background worker needs and the few values the widget shows, kept in Preferences. This is display
 /// state, never a forecast or a response: the station and unit the client chose, whether alerts notify, the
-/// widget's temperature, sky, high, low and time read, and the alert IDs already notified.
+/// widget's temperature, sky, high, low (with the date they're for) and time read, and the alerts already notified.
 /// </summary>
 public sealed class PhoneState
 {
@@ -20,6 +21,7 @@ public sealed class PhoneState
     private const string LowName = "widget-low-f";
     private const string ReadAtName = "widget-read-at";
     private const string ShownNameName = "widget-station-name";
+    private const string ForecastDateName = "widget-forecast-date";
 
     private static IPreferences Store => Preferences.Default;
 
@@ -49,10 +51,15 @@ public sealed class PhoneState
         set => Store.Set(AlertsEnabledName, value);
     }
 
-    public IReadOnlySet<string> SeenAlerts
+    /// <summary>The alerts already notified: each ID with its event, one per line, so an update can be told from an upgrade.</summary>
+    public IReadOnlyDictionary<string, string> SeenAlerts
     {
-        get => Store.Get(SeenAlertsName, "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
-        set => Store.Set(SeenAlertsName, string.Join('\n', value));
+        get => Store.Get(SeenAlertsName, "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t', 2))
+            .DistinctBy(parts => parts[0])
+            .ToDictionary(parts => parts[0], parts => parts.Length > 1 ? parts[1] : "");
+        set => Store.Set(SeenAlertsName, string.Join('\n', value.Select(pair => $"{pair.Key}\t{pair.Value}")));
     }
 
     public WidgetValues Widget
@@ -63,7 +70,8 @@ public sealed class PhoneState
             Store.Get<string?>(IconName, null),
             Number(HighName),
             Number(LowName),
-            DateTimeOffset.TryParse(Store.Get(ReadAtName, ""), CultureInfo.InvariantCulture, DateTimeStyles.None, out var readAt) ? readAt : null);
+            DateTimeOffset.TryParse(Store.Get(ReadAtName, ""), CultureInfo.InvariantCulture, DateTimeStyles.None, out var readAt) ? readAt : null,
+            DateOnly.TryParseExact(Store.Get(ForecastDateName, ""), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null);
         set
         {
             Store.Set(ShownNameName, value.StationName);
@@ -72,6 +80,7 @@ public sealed class PhoneState
             SetNumber(HighName, value.HighF);
             SetNumber(LowName, value.LowF);
             Store.Set(ReadAtName, value.ReadAt?.ToString("O", CultureInfo.InvariantCulture));
+            Store.Set(ForecastDateName, value.ForecastDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
     }
 
@@ -86,5 +95,3 @@ public sealed class PhoneState
         stationId != "home" && !stationId.StartsWith("amb-", StringComparison.Ordinal) && !stationId.StartsWith("om-", StringComparison.Ordinal);
 }
 
-/// <summary>What the widget shows. Temperatures are °F, as everywhere in Core; the widget converts for display.</summary>
-public sealed record WidgetValues(string? StationName, double? TemperatureF, string? Icon, double? HighF, double? LowF, DateTimeOffset? ReadAt);

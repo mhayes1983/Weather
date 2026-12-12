@@ -3,6 +3,7 @@ using System.Text.Json;
 using Weather.Core.Api;
 using Weather.Core.Locations;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 using Weather.Core.Station;
 
 namespace Weather.Mobile;
@@ -19,15 +20,26 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     /// </summary>
     public void SetPhoneDisplay(string stationId, string? stationName, string unit)
     {
-        var changed = phone.StationId != stationId;
-        phone.StationId = stationId;
-        phone.StationName = string.IsNullOrWhiteSpace(stationName) ? null : stationName;
-        phone.Celsius = unit == "C";
-        if (changed)
+        bool changed;
+        lock (PhoneRefresh.Gate)
         {
-            // A new station needs its own values, and may need a different interval.
-            phone.Widget = new WidgetValues(phone.StationName, null, null, null, null, null);
-            phone.SeenAlerts = new HashSet<string>();
+            changed = phone.StationId != stationId;
+            var givenName = string.IsNullOrWhiteSpace(stationName) ? null : stationName;
+            var renamed = givenName != phone.StationName;
+            phone.StationId = stationId;
+            phone.StationName = givenName;
+            phone.Celsius = unit == "C";
+            if (changed)
+            {
+                // A new station needs its own values, and may need a different interval.
+                phone.Widget = WidgetValues.Empty with { StationName = givenName };
+                phone.SeenAlerts = new Dictionary<string, string>();
+            }
+            else if (renamed && givenName is not null)
+            {
+                // A rename shows at once; removing a name waits for the next refresh, which knows the station's own.
+                phone.Widget = phone.Widget with { StationName = givenName };
+            }
         }
 
         var context = Android.App.Application.Context;

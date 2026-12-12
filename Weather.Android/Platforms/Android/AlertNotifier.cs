@@ -5,13 +5,14 @@ using Android.Content.PM;
 using AndroidX.Core.App;
 using AndroidX.Core.Content;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
 /// <summary>
 /// Posts a notification for each new NWS alert at the default station. Only a successful check gets here, so a
-/// failure posts nothing and never looks like "no alerts". Each alert notifies once: its ID is remembered while
-/// it's active, and forgotten once it's gone so the list stays small.
+/// failure posts nothing and never looks like "no alerts". Which alerts are new is decided in Core
+/// (<see cref="PhoneDisplay.NewAlerts"/>): each notifies once, and an update of one already shown stays quiet.
 /// </summary>
 public static class AlertNotifier
 {
@@ -19,8 +20,7 @@ public static class AlertNotifier
 
     public static void Notify(Context context, PhoneState state, AlertReport report)
     {
-        var seen = state.SeenAlerts;
-        var active = report.Alerts.Select(alert => alert.Id).ToHashSet();
+        var (notify, seen) = PhoneDisplay.NewAlerts(state.SeenAlerts, report.Alerts);
         if (!CanNotify(context))
         {
             // Without permission nothing shows, so nothing is marked seen: allowing it later shows what's active.
@@ -29,7 +29,7 @@ public static class AlertNotifier
 
         EnsureChannel(context);
         var manager = NotificationManagerCompat.From(context)!;
-        foreach (var alert in report.Alerts.Where(alert => !seen.Contains(alert.Id)))
+        foreach (var alert in notify)
         {
             var open = context.PackageManager!.GetLaunchIntentForPackage(context.PackageName!)!;
             var tap = PendingIntent.GetActivity(context, alert.Id.GetHashCode(), open, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
@@ -42,11 +42,12 @@ public static class AlertNotifier
                 .SetCategory(NotificationCompat.CategoryEvent)!
                 .SetContentIntent(tap)!
                 .SetAutoCancel(true)!
+                .SetOnlyAlertOnce(true)!
                 .Build()!;
             manager.Notify(alert.Id, 1, notification);
         }
 
-        state.SeenAlerts = active;
+        state.SeenAlerts = seen;
     }
 
     public static bool CanNotify(Context context) =>

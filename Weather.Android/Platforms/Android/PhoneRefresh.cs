@@ -1,58 +1,61 @@
 using Android.Content;
-using Microsoft.Extensions.Logging;
 using Weather.Core.Alerts;
 using Weather.Core.DailyForecast;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 using Weather.Core.Station;
 
 namespace Weather.Mobile;
 
 /// <summary>
 /// One background refresh: the default station's reading and today's forecast for the widget, and its alerts
-/// for notifications. Each part fails on its own, so a failed forecast still updates the temperature.
+/// for notifications. Each part fails on its own, so a failed forecast still updates the temperature. What to
+/// keep and what to notify is decided in Core (<see cref="PhoneDisplay"/>), where it's tested.
 /// </summary>
 public static class PhoneRefresh
 {
-    public static async Task RunAsync(Context context, AppHost host, PhoneState state)
-    {
-        var stationId = state.StationId;
-        var reading = Try(() => host.Get<StationService>().GetReportAsync(stationId));
-        var forecast = Try(() => host.Get<DailyForecastService>().GetAsync(stationId));
-        var alerts = state.AlertsEnabled ? Try(() => host.Get<AlertService>().GetAsync(stationId)) : Task.FromResult<AlertReport?>(null);
-        await Task.WhenAll(reading, forecast, alerts);
-
-        state.Widget = Next(state.Widget, state.StationName, await reading, await forecast);
-        WeatherWidget.Redraw(context);
-
-        if (await alerts is { Status: SourceStatus.Ok } report)
-        {
-            AlertNotifier.Notify(context, state, report);
-        }
-    }
+    // The schedule's first run and a "refresh now" can start together, so refreshes run one at a time.
+    private static readonly SemaphoreSlim Running = new(1, 1);
 
     /// <summary>
-    /// A failed or offline reading keeps the last temperature and its time, so the widget never shows an old
-    /// value as new; a failed forecast keeps the last high and low.
+    /// Held while the saved values are checked and written, here and when the client changes the default station,
+    /// so a refresh for the old station can't write over the new one.
     /// </summary>
-    public static WidgetValues Next(WidgetValues previous, string? givenName, StationReport? report, DailyForecastReport? forecast)
+    public static readonly Lock Gate = new();
+
+    public static async Task RunAsync(Context context, AppHost host, PhoneState state)
     {
-        var next = previous with { StationName = givenName ?? report?.Current?.StationName ?? forecast?.StationName ?? previous.StationName };
-
-        if (report is { Status: StationStatus.Ok, Current: { TemperatureF: { } temperature } current })
+        await Running.WaitAsync();
+        try
         {
-            next = next with { TemperatureF = temperature, ReadAt = current.ObservedAt, Icon = report.Sky?.Icon ?? next.Icon };
-        }
+            var stationId = state.StationId;
+            var reading = Try(() => host.Get<StationService>().GetReportAsync(stationId));
+            var forecast = Try(() => host.Get<DailyForecastService>().GetAsync(stationId));
+            var alerts = state.AlertsEnabled ? Try(() => host.Get<AlertService>().GetAsync(stationId)) : Task.FromResult<AlertReport?>(null);
+            await Task.WhenAll(reading, forecast, alerts);
+            var (report, outlook, alertReport) = (await reading, await forecast, await alerts);
 
-        if (forecast is { Status: SourceStatus.Ok, Today: { } today } && forecast.Days.FirstOrDefault(day => day.Date == today) is { } day)
-        {
-            next = next with { HighF = day.HighF, LowF = day.LowF };
-            if (report?.Sky is null)
+            lock (Gate)
             {
-                next = next with { Icon = day.Icon };
-            }
-        }
+                if (state.StationId != stationId)
+                {
+                    // The default changed while this ran; the new station's own refresh fills the widget.
+                    return;
+                }
 
-        return next;
+                state.Widget = PhoneDisplay.Next(state.Widget, state.StationName, report, outlook, DateOnly.FromDateTime(DateTime.Now));
+                if (alertReport is { Status: SourceStatus.Ok } && state.AlertsEnabled)
+                {
+                    AlertNotifier.Notify(context, state, alertReport);
+                }
+            }
+
+            WeatherWidget.Redraw(context);
+        }
+        finally
+        {
+            Running.Release();
+        }
     }
 
     private static async Task<T?> Try<T>(Func<Task<T?>> load) where T : class
