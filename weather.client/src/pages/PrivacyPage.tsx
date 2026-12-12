@@ -10,7 +10,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
         <main className="prose">
             <header>
                 <h1>Privacy Policy</h1>
-                <p className="location">Effective December 6, 2026</p>
+                <p className="location">Effective December 12, 2026</p>
             </header>
 
             <p>
@@ -46,7 +46,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 passed on to these services:
             </p>
             <ul>
-                <li>Open-Meteo: forecasts, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
+                <li>Open-Meteo: forecasts, past forecasts for comparing models with a station, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
                 <li>National Weather Service: forecasts and alerts</li>
                 <li>Weather Underground: forecasts, station readings and station search</li>
                 <li>Ambient Weather: readings from the stations on the configured accounts</li>

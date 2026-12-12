@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.Api;
@@ -241,6 +242,18 @@ public class LocalApiTests
         var controller = new DiscussionController(services.GetRequiredService<DailyForecastService>());
 
         AssertSame(await controller.Get(station), await Ask(services, "/api/discussion", ("station", station)));
+    }
+
+    [Theory]
+    [InlineData("not/valid")]
+    [InlineData("home")]
+    [InlineData("om-04086")]
+    public async Task AccuracyMatchesTheController(string station)
+    {
+        using var services = Services("{}");
+        var controller = new AccuracyController(services.GetRequiredService<AccuracyService>());
+
+        AssertSame(await controller.Get(station), await Ask(services, "/api/accuracy", ("station", station)));
     }
 
     [Theory]

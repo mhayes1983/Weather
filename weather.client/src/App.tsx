@@ -164,7 +164,7 @@ function App() {
             {route === '/alerts' && <AlertsPage station={station} stationNames={stationNames} onNavigate={navigate} />}
             {route === '/daily' && <DailyForecastPage station={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
             {date && <ForecastDayPage date={date} station={station} stationNames={stationNames} unit={unit} onNavigate={navigate} />}
-            {forecastOpened && <ForecastPage hidden={route !== '/forecast'} unit={unit} station={station} savedStations={savedStations} />}
+            {forecastOpened && <ForecastPage hidden={route !== '/forecast'} unit={unit} station={station} savedStations={savedStations} stationNames={stationNames} />}
             {snowOpened && <SnowPage route={route} onNavigate={navigate} />}
             {route === '/help' && <HelpPage onNavigate={navigate} />}
             {route === '/terms' && <TermsPage onNavigate={navigate} />}

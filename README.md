@@ -11,7 +11,7 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
 - Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
-- Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column
+- Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column, and how Open-Meteo's models did at the station over the last week
 - Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest official NWS climate site, or else the nearest climate station
 - Storm Forecast: each source's snow, rain, strongest gust and snow depth for one storm's dates across several towns, with averages, timing, reports, alerts and an outage risk guide
 - Find a station by ZIP code or ID and keep it in that browser
@@ -48,6 +48,8 @@ The Temperature Forecast and Storm Forecast tables use the same short names, set
 The Storm Forecast page also uses WAPI ([WeatherAPI.com](https://www.weatherapi.com/), 3 days on the free plan, needs a key), and has manual rows for NCM, WMTW and WGME, whose snow totals are only published as map images. Its reports come from NWS Local Storm Reports via the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/).
 
 Normal lows and highs, and the almanac's records, come from [ACIS](https://www.rcc-acis.org/). Moon data comes from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api), tides from [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/), and ZIP codes are looked up with [Zippopotam](https://www.zippopotam.us/). None of them need a key.
+
+The Temperature Forecast's "How the models have done" card uses Open-Meteo's [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api), which keeps each model's past forecasts, so it needs no key and nothing is stored here.
 
 Cells stay blank past the end of a source's range. The NCM columns only appear for Maine ZIP codes. If a source fails, its column shows an error and the rest of the table still loads.
 
@@ -265,6 +267,10 @@ Returns the station's active alerts, most severe first. The `station` value is o
 
 Returns the NWS Area Forecast Discussion for the station's forecast office, or none when it can't be loaded. It returns 404 for a badly formed station ID.
 
+`GET /api/accuracy?station=KMESCARB113`
+
+Returns how each Open-Meteo model's morning lows and afternoon highs, forecast 1 to 3 and 4 to 7 days ahead, compared with the station's readings, taken once an hour, over up to the last 7 whole days: the mean error in °F and its bias (above 0 is warm). `dates` lists the days scored. Weather Underground's history reaches back only 7 days, so its oldest day is often left out. It uses Open-Meteo's Previous Runs API and the station's history, so a modelled station or one without a week of history returns an error status. It returns 404 for a badly formed station ID.
+
 `GET /api/almanac?station=KMESCARB113`
 
 Returns yesterday, today and tomorrow, each with the high, low, precipitation and snow against the normal and record, sun and moon times, daylight, and tides where there's a station nearby. It names the climate and tide stations so the page can credit them. It returns 404 for a badly formed station ID.
@@ -307,7 +313,6 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 
 - A measured sky from a station's solar sensor. Tried in version 2 and removed: the home station's sensor never read more than about half of a clear sky, even at midday in December, so a fixed clear-sky threshold called sunny days Cloudy. It would need calibrating to each sensor (M)
 - Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
-- Forecast accuracy for Open-Meteo models, using its Previous Runs API against the station's readings, with no database (L)
 
 ### Free APIs
 

@@ -15,6 +15,7 @@ namespace Weather.Core.Api;
 [JsonSerializable(typeof(DailyForecastReport))]
 [JsonSerializable(typeof(ForecastDayDetail))]
 [JsonSerializable(typeof(DiscussionReport))]
+[JsonSerializable(typeof(AccuracyReport))]
 [JsonSerializable(typeof(AlmanacReport))]
 [JsonSerializable(typeof(SnowTable))]
 [JsonSerializable(typeof(SnowHourly))]

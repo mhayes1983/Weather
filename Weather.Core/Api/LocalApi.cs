@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.DailyForecast;
@@ -21,6 +22,7 @@ public sealed class LocalApi(
     StationLookup lookup,
     AlertService alerts,
     DailyForecastService dailyForecasts,
+    AccuracyService accuracy,
     AlmanacService almanac,
     SnowTableService snowTables,
     SnowAlertService snowAlerts,
@@ -47,6 +49,7 @@ public sealed class LocalApi(
                 "/api/alerts" => await GetAlertsAsync(value("station")),
                 "/api/daily-forecast" => await GetDailyForecastAsync(value("station")),
                 "/api/discussion" => await GetDiscussionAsync(value("station")),
+                "/api/accuracy" => await GetAccuracyAsync(value("station")),
                 "/api/almanac" => await GetAlmanacAsync(value("station")),
                 "/api/snow/towns" => Ok(snowTables.Towns, LocalApiJson.Default.IReadOnlyListSnowTownSummary),
                 "/api/snow" => await GetSnowAsync(value("zips"), value("start"), value("end")),
@@ -166,6 +169,11 @@ public sealed class LocalApi(
     private async Task<LocalApiResponse> GetDiscussionAsync(string? station) =>
         await dailyForecasts.GetDiscussionAsync(Station(station)) is { } report
             ? Ok(report, LocalApiJson.Default.DiscussionReport)
+            : InvalidStation();
+
+    private async Task<LocalApiResponse> GetAccuracyAsync(string? station) =>
+        await accuracy.GetAsync(Station(station)) is { } report
+            ? Ok(report, LocalApiJson.Default.AccuracyReport)
             : InvalidStation();
 
     private async Task<LocalApiResponse> GetAlmanacAsync(string? station) =>

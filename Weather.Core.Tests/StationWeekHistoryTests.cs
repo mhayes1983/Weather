@@ -67,13 +67,29 @@ public class StationWeekHistoryTests
 
         Assert.Equal(StationStatus.Ok, week!.Status);
         var history = http.Requests.Where(request => request.RequestUri!.AbsolutePath.Contains(Uri.EscapeDataString(Mac))).ToList();
-        Assert.Equal(7, history.Count);
+        // It reaches 8.5 days back for the accuracy card, a day a call.
+        Assert.Equal(9, history.Count);
         Assert.Equal(1, history.Count(request => !request.RequestUri!.Query.Contains("endDate")));
 
-        // Every 5 minutes from 7 days ago to now, once each, oldest first.
+        // The chart gets every 5 minutes from 7 days ago to now, once each, oldest first.
         Assert.Equal(7 * 288, week.History.Count);
         Assert.True(week.History.First().Time >= TestData.Now.AddDays(-7));
         Assert.Equal(week.History.OrderBy(point => point.Time), week.History);
+    }
+
+    [Fact]
+    public async Task ALongerReachKeepsWhatTheStationGave()
+    {
+        var options = AmbientKeys();
+        var http = StubHttp.Json(url => url.Contains("/devices?") ? Devices : AmbientPage(url));
+        var station = TestData.AmbientHome(http, options);
+        var service = Service(http, options, station);
+
+        var week = await service.GetWeekHistoryAsync(AmbientWeatherStation.HomeId, Accuracy.AccuracyCalculator.HistoryReach);
+        var chart = await service.GetWeekHistoryAsync(AmbientWeatherStation.HomeId);
+
+        Assert.True(week!.History.First().Time <= TestData.Now - Accuracy.AccuracyCalculator.HistoryReach + TimeSpan.FromMinutes(5));
+        Assert.Equal(7 * 288, chart!.History.Count);
     }
 
     [Fact]
@@ -162,9 +178,9 @@ public class StationWeekHistoryTests
         await service.GetReportAsync(AmbientWeatherStation.HomeId);
         var week = await service.GetWeekHistoryAsync(AmbientWeatherStation.HomeId);
 
-        // The report's day is the first page, so the week adds 6 calls and asks nothing twice.
+        // The report's day is the first page, so the week adds 8 calls and asks nothing twice.
         var history = http.Requests.Where(request => request.RequestUri!.AbsolutePath.Contains(Uri.EscapeDataString(Mac))).ToList();
-        Assert.Equal(7, history.Count);
+        Assert.Equal(9, history.Count);
         Assert.Single(history, request => !request.RequestUri!.Query.Contains("endDate"));
         Assert.Equal(7 * 288, week!.History.Count);
     }

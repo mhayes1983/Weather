@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.Api;
@@ -41,6 +42,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<UsnoMoon>();
         services.AddSingleton<SolsticeDaylight>();
         services.AddSingleton<DailyForecastService>();
+        services.AddSingleton(new AccuracyModels(OpenMeteoModels));
+        services.AddSingleton<AccuracyService>();
         services.AddSingleton<AcisAlmanac>();
         services.AddSingleton<NoaaTides>();
         services.AddSingleton<AlmanacService>();
