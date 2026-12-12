@@ -184,7 +184,7 @@ Other stations are fetched only while selected, and results are cached so they d
 
 Type a ZIP code or Weather Underground station ID into **Find a station** to add one. A ZIP code picks the closest station that has reported in the last hour and is sending a temperature. Added stations stay in that browser's dropdown, and the ✕ button removes one. The list holds 20 stations, and when it's full you need to remove one before adding another.
 
-To protect the shared Weather Underground limit, the site allows each address 10 lookups and 30 new looked-up stations an hour (`RateLimits`). A station counts once an hour however often its pages are opened, and configured, Ambient Weather and Open-Meteo stations never count. Over a limit, the page says how long to wait. Addresses are told apart by IP, so a reverse proxy in front of the site would put everyone under one limit.
+To protect the shared Weather Underground limit, the site allows each address 10 lookups and 30 new looked-up stations an hour (`RateLimits`). A station counts once an hour however often its pages are opened, and configured, Ambient Weather and Open-Meteo stations never count, nor do Open-Meteo lookups. Over a limit, the page says how long to wait. Addresses are told apart by IP (an IPv6 address by its /64), so a reverse proxy in front of the site, or a Docker setup that hides client addresses, would put everyone under one limit.
 
 Select a station and click its star to make it your default. It then opens on every visit to the site in that browser, and it's saved only in that browser, with no accounts or server storage. Clicking the star again goes back to the home station.
 
