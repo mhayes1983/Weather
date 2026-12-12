@@ -133,6 +133,7 @@ function RadarPage({ unit }: RadarPageProps) {
     const windGroup = useRef<L.LayerGroup>(null);
     // Modes offered only while active, such as hurricanes, once a check has found them.
     const [activeModes, setActiveModes] = useState<MapModeId[]>([]);
+    const [tropicalChecked, setTropicalChecked] = useState(false);
 
     const mode = mapModes.find(candidate => candidate.id === modeId)!;
 
@@ -144,19 +145,45 @@ function RadarPage({ unit }: RadarPageProps) {
     // Until the chosen map's images have loaded, the previous one stays up, so this says so.
     const loading = mode.kind === 'stations' ? windLoading : shown !== key || tilesLoading;
 
-    // One small call when the page opens: hurricanes are offered only while NHC has a cone.
+    // Hurricanes are offered only while NHC has a cone: one small call when the page opens,
+    // then again on the mode's refresh interval while the page is visible, so a storm that
+    // forms or ends while it's open is noticed.
     useEffect(() => {
         const controller = new AbortController();
-        hasActiveTropicalStorm(controller.signal)
-            .then(active => setActiveModes(active ? ['tropical'] : []))
-            .catch(() => {
-                // Without the check the mode stays hidden, as it would with no storms.
-            });
+        const interval = mapModes.find(candidate => candidate.id === 'tropical')!.refreshMs;
+        let checkedAt = 0;
 
-        return () => controller.abort();
+        function check() {
+            if (document.hidden || Date.now() - checkedAt < interval - 1000) {
+                return;
+            }
+
+            checkedAt = Date.now();
+            hasActiveTropicalStorm(controller.signal)
+                .then(active => {
+                    setActiveModes(active ? ['tropical'] : []);
+                    setTropicalChecked(true);
+                })
+                .catch(() => {
+                    // A failed check changes nothing: the mode stays as the last check left it.
+                });
+        }
+
+        check();
+        const timer = window.setInterval(check, interval);
+        document.addEventListener('visibilitychange', check);
+
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', check);
+        };
     }, []);
 
-    const offered = mapModes.filter(candidate => !candidate.onlyWhenActive || activeModes.includes(candidate.id));
+    // The open mode stays offered even once it's no longer active, so its button doesn't vanish.
+    const offered = mapModes.filter(candidate =>
+        !candidate.onlyWhenActive || activeModes.includes(candidate.id) || candidate.id === modeId);
+    const inactive = Boolean(mode.onlyWhenActive) && tropicalChecked && !activeModes.includes(mode.id);
 
     useEffect(() => {
         const loadedLayers = layers.current;
@@ -553,6 +580,8 @@ function RadarPage({ unit }: RadarPageProps) {
                         : 'The loop is unavailable, so only the latest image is shown.'}
                 </p>}
             {tilesFailed && <p className="error" role="alert">Some map images couldn't be loaded.</p>}
+            {inactive &&
+                <p role="status">There's no active tropical storm or hurricane now, so this map is empty.</p>}
             {windFailed && mode.kind === 'stations' &&
                 <p className="error" role="alert">Wind reports couldn't be loaded, so the map may be empty or out of date.</p>}
             {windIncomplete && !windFailed && mode.kind === 'stations' &&

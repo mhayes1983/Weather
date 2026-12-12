@@ -126,7 +126,10 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li><strong>Hurricanes</strong>: the National Hurricane Center's forecast cones, tracks and coastal watches and warnings. It's offered only while a tropical storm or hurricane is active.</li>
                 <li><strong>Smoke</strong>: NOAA's model forecast of wildfire smoke near the ground for this hour.</li>
             </ul>
-            <p>Only the first six on the Now row are measured or scanned; the others are analyses and forecasts, and none of the newer ones animate.</p>
+            <p>
+                Radar, precip type, wind, clouds and lightning are measured or scanned. Temperature is a forecast for the next few
+                hours and snow depth an analysis, and everything under Outlooks is a forecast.
+            </p>
             <p>
                 Use the area buttons to jump to a region, <strong>Play</strong> to animate recent images, or the slider to pick a
                 time. The map always starts on Radar. While a map is still loading, the one before stays up and a Loading badge shows over it.

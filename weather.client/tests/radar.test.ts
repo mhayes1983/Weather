@@ -166,6 +166,26 @@ test('asks an image service for the hour its version starts, with its rendering'
     assert.equal(url.searchParams.get('bbox'), new URL(arcgisTileUrl(smoke.service, '', 4, 5, 4, 0)).searchParams.get('bbox'));
 });
 
+test('keys every class the rainfall and snow depth maps draw', () => {
+    // The live legends' labels on 2026-12-12, highest first for rainfall.
+    const live: Record<string, string[]> = {
+        rainfall: ['20.00 (inches)', '15.00', '10.00', '7.00', '5.00', '4.00', '3.00', '2.50', '2.00', '1.75', '1.50', '1.25', '1.00', '0.75', '0.50', '0.25', '0.10', '0.01', '0'],
+        snowDepth: ['0 - 0.39', '0.39 - 2.0', '2.0 - 3.9', '3.9 - 9.8', '9.8 - 20', '20 - 39', '39 - 59', '59 - 98', '98 - 197', '197 - 295', '295 - 394', '394 - 787'],
+    };
+
+    for (const [id, labels] of Object.entries(live)) {
+        const mode = mapModes.find(candidate => candidate.id === id)!;
+        const legend = { layers: [{ layerId: mode.swatches!.layer, legend: labels.map(label => ({ label, imageData: label, contentType: 'image/png' })) }] };
+        const shown = new Set(readSwatches(legend, mode.swatches!).map(swatch => swatch.image));
+        const drawn = labels.filter(label => label !== '0');
+
+        assert.equal(mode.swatches!.pick!.length, drawn.length, id);
+        for (const label of drawn) {
+            assert.ok(shown.has(`data:image/png;base64,${label}`), `${id} has no key for ${label}`);
+        }
+    }
+});
+
 test('picks and renames legend swatches, or shows them all if none match', () => {
     const legend = {
         layers: [{
