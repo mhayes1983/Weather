@@ -294,6 +294,46 @@ Lists the Storm Forecast's starting towns.
 
 Returns each source's snow, rain, wind and depth for those towns and dates. `GET /api/snow/hourly?zip=04086&start=…&end=…` returns every source's forecast periods for one town, `GET /api/snow/reports?zips=…&start=…&end=…` the reports near each town, and `GET /api/snow/alerts?zips=…` the towns' active alerts. Each returns 400 for badly formed towns or dates.
 
+## Planned
+
+Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) or L (a week or more). Endpoints and limits for the new APIs haven't been checked yet and need checking before each is built.
+
+### From data already fetched
+
+- Derived readings: wet bulb, heating and growing degree days, estimated cloud base (S)
+- A measured sky for the home station, comparing solar radiation with the clear-sky maximum (M)
+- 7-day station history: Weather Underground's `hourly/7day` and `dailysummary/7day`, or seven paged Ambient Weather calls (M)
+- Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
+- Forecast accuracy for Open-Meteo models, using its Previous Runs API against the station's readings, with no database (L)
+
+### Free APIs
+
+- Air quality: Open-Meteo Air Quality (modelled, no key) and EPA AirNow (observed, free key) (S–M)
+- River level and flow for the Androscoggin from USGS Water Services or NWS NWPS, with flood stages (M)
+- Aurora outlook from NOAA SWPC's Kp index (S)
+- More map layers: NOHRSC snow depth, NDFD snowfall, WPC rainfall, SPC outlooks, NHC storm cones, HRRR smoke (S each)
+- More forecast columns: MET Norway (no key, needs an identifying User-Agent), Pirate Weather, Visual Crossing, Tomorrow.io (S each)
+
+### Android app
+
+- Home screen widget with the temperature, sky, today's high and low and the time updated (M–L)
+- NWS alert notifications for the default station (M)
+- Notifications when station readings cross thresholds: frost, gusts, rain starting, lightning, leaks, low batteries (M)
+- Temperature in the status bar (S after the widget)
+- App shortcuts to Maps, Daily and Storm (S)
+- Pull to refresh (S)
+- Morning summary notification (S after notifications)
+- Use my location in setup to find the ZIP and nearest station (M)
+- Export and import settings, never keys (S–M)
+- Material You colours in the Auto theme (M)
+
+The widget and notifications poll in the background and need their last values kept, so the rules on polling and in-memory caching would need changing first.
+
+### Site
+
+- Installable site (PWA), which needs HTTPS in front of the TrueNAS container (S)
+- Rate limiting on station lookups, needed before the site could leave a private network (M)
+
 ## Data use
 
 Open-Meteo's free API is for non-commercial use, and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the website credits it. Weather Underground data is limited to personal, non-commercial use. A public or commercial version of this site would need a different arrangement. The NewsCenter Maine columns read the station's web page, so a redesign of that page could break them.
