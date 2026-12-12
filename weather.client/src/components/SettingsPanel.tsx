@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import RouteLink from './RouteLink';
 import ThemeToggle from './ThemeToggle';
 import UnitToggle from './UnitToggle';
@@ -5,6 +6,8 @@ import { currentSetup, isApp } from '../appBridge';
 import type { Unit } from '../temperature';
 import type { Theme } from '../theme';
 import type { Route } from '../useRoute';
+
+const PhoneAlerts = import.meta.env.MODE === 'app' ? lazy(() => import('./PhoneAlerts')) : null;
 
 interface SettingsPanelProps {
     theme: Theme;
@@ -26,6 +29,7 @@ function SettingsPanel({ theme, onThemeChange, unit, onUnitChange, onNavigate }:
                 <span>Temperature</span>
                 <UnitToggle unit={unit} onChange={onUnitChange} />
             </div>
+            {PhoneAlerts && <Suspense fallback={null}><PhoneAlerts /></Suspense>}
             {isApp && <RouteLink route="/setup" onNavigate={onNavigate}>Data &amp; keys</RouteLink>}
             {isApp && currentSetup()?.appVersion && <p className="settings-version">Version {currentSetup()?.appVersion}</p>}
         </section>

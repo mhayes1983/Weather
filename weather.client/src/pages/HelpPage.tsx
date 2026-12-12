@@ -241,6 +241,13 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 hide, and choose as the home station. Anything you skip uses Open-Meteo instead. To change
                 them later, open <strong>Data &amp; keys</strong> in Settings.
             </p>
+            <p>
+                The app's home screen widget shows your default station's temperature, sky, today's high and low and the time
+                of the reading, and opens the app when tapped. Turn on <strong>Alert notifications</strong> in Settings to be
+                told of each new National Weather Service alert for your default station. Both check every 15 minutes, or 30
+                for a Weather Underground station, and use your °F or °C setting. If a check fails, the widget keeps its last
+                temperature with the time it was read, and no notification is sent.
+            </p>
 
             <h2>Data sources</h2>
             <ul>

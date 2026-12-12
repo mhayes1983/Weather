@@ -103,6 +103,22 @@ public class AlertTests
     }
 
     [Fact]
+    public async Task UpdatesListTheAlertsTheyReplace()
+    {
+        var http = StubHttp.Json(_ => """
+            {"features":[
+              {"properties":{"id":"new","event":"Wind Advisory","severity":"Moderate","messageType":"Update","references":[{"identifier":"old","sent":"2026-10-30T01:00:00-04:00"}]}},
+              {"properties":{"id":"first","event":"Flood Watch","severity":"Severe","messageType":"Alert","references":[{"identifier":"cancelled"}]}}
+            ]}
+            """);
+
+        var alerts = (await Service(http).GetAsync())!.Alerts;
+
+        Assert.Equal(["old"], alerts.Single(alert => alert.Id == "new").Replaces);
+        Assert.Null(alerts.Single(alert => alert.Id == "first").Replaces);
+    }
+
+    [Fact]
     public async Task MissingSeverityIsUnknown()
     {
         var alerts = (await Service(StubHttp.Json(Respond)).GetAsync())!.Alerts;

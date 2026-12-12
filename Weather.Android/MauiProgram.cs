@@ -16,6 +16,7 @@ public static class MauiProgram
         builder.UseMauiApp<App>();
         builder.Services.AddSingleton(store);
         builder.Services.AddSingleton(host);
+        builder.Services.AddSingleton<PhoneState>();
         builder.Services.AddSingleton<AppBridge>();
         builder.Services.AddSingleton<MainPage>();
 

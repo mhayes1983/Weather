@@ -62,11 +62,14 @@ public sealed record SetupRequest(
 
 public sealed record SetupResult(bool Ok, string? Error);
 
+public sealed record PhoneSettings(bool AlertsEnabled, bool NotificationsAllowed);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(SetupState))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResult))]
+[JsonSerializable(typeof(PhoneSettings))]
 [JsonSerializable(typeof(List<SetupAmbientKeys>))]
 [JsonSerializable(typeof(List<AmbientDeviceChoice>))]
 internal sealed partial class AppJson : JsonSerializerContext;
