@@ -104,6 +104,189 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         }
     }
 
+    /// <summary>
+    /// Setup's "Use my location": asks for approximate location at that moment, then turns one fix into a ZIP code
+    /// with Android's geocoder. The position is never kept or sent anywhere else.
+    /// </summary>
+    public async Task<string> GetLocationZip()
+    {
+        var context = Android.App.Application.Context;
+        var status = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<PhoneLocation.CoarsePermission>);
+        if (status != PermissionStatus.Granted)
+        {
+            return Location(null, "Location wasn't allowed. Enter a ZIP code instead.");
+        }
+
+        if (await PhoneLocation.FindAsync(context, TimeSpan.FromSeconds(20)) is not { } position)
+        {
+            return Location(null, "Your location couldn't be found. Check that location is on, or enter a ZIP code.");
+        }
+
+        try
+        {
+            var places = await Geocoding.Default.GetPlacemarksAsync(position.Latitude, position.Longitude);
+            var zip = places
+                .Where(place => place.CountryCode is null or "US")
+                .Select(place => place.PostalCode?.Trim() is { Length: >= 5 } code ? code[..5] : null)
+                .FirstOrDefault(code => code is not null && LocationResolver.IsValidZip(code));
+            return zip is null
+                ? Location(null, "No US ZIP code was found for your location. Enter one instead.")
+                : Location(zip, null);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return Location(null, "Your ZIP code couldn't be looked up. Check your connection, or enter it instead.");
+        }
+
+        static string Location(string? zip, string? error) =>
+            JsonSerializer.Serialize(new LocationResult(zip, error), AppJson.Default.LocationResult);
+    }
+
+    /// <summary>
+    /// Saves the client's choices (sent as JSON), setup without keys, and the phone settings to a file in Downloads.
+    /// </summary>
+    public async Task<string> ExportSettings(string browserJson)
+    {
+        ExportResult result;
+        try
+        {
+            var browser = JsonSerializer.Deserialize(browserJson, AppJson.Default.DictionaryStringString) ?? [];
+            var settings = store.Load();
+            var backup = new SettingsBackup(
+                SettingsBackups.AppName,
+                SettingsBackups.CurrentVersion,
+                DateTimeOffset.Now,
+                browser,
+                settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
+                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)));
+            var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
+            var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup));
+            result = new ExportResult(true, saved, null);
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or Java.Lang.Exception)
+        {
+            result = new ExportResult(false, null, "The settings couldn't be saved to Downloads.");
+        }
+
+        return JsonSerializer.Serialize(result, AppJson.Default.ExportResult);
+    }
+
+    /// <summary>
+    /// Reads a settings file the person picks. Every part is checked, and the ZIP code looked up, before anything is
+    /// written. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// </summary>
+    public async Task<string> ImportSettings()
+    {
+        var result = await ImportAsync();
+        return JsonSerializer.Serialize(result, AppJson.Default.ImportResult);
+    }
+
+    private async Task<ImportResult> ImportAsync()
+    {
+        const string unreadable = "That settings file couldn't be read.";
+        SettingsBackup? backup;
+        try
+        {
+            var file = await MainThread.InvokeOnMainThreadAsync(() => FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Choose a settings file" }));
+            if (file is null)
+            {
+                return new ImportResult(false, null, null);
+            }
+
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            var buffer = new char[SettingsBackups.MaxCharacters + 1];
+            var read = await reader.ReadBlockAsync(buffer);
+            if (read > SettingsBackups.MaxCharacters)
+            {
+                return new ImportResult(false, unreadable, null);
+            }
+
+            backup = JsonSerializer.Deserialize(new string(buffer, 0, read), AppJson.Default.SettingsBackup);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or NotSupportedException or Java.Lang.Exception)
+        {
+            return new ImportResult(false, unreadable, null);
+        }
+
+        if (SettingsBackups.Problem(backup) is { } problem)
+        {
+            return new ImportResult(false, problem, null);
+        }
+
+        ForecastLocation? location = null;
+        if (backup!.Setup is { } setup)
+        {
+            try
+            {
+                location = await host.Get<LocationResolver>().ResolveAsync(setup.Zip);
+            }
+            catch (LocationNotFoundException)
+            {
+                return new ImportResult(false, "The file's ZIP code wasn't found.", null);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                return new ImportResult(false, "The file's ZIP code couldn't be checked. Check your connection and try again.", null);
+            }
+        }
+
+        if (backup.Setup is { } imported && location is not null)
+        {
+            // This phone's own Ambient Weather accounts stay, since their keys aren't in the file.
+            var current = store.Load();
+            store.Save(new AppSettings(location, imported.StationIds, imported.AddedStationIds, current?.AmbientAccountIds, imported.AmbientStations));
+            await host.LoadAsync();
+        }
+
+        if (backup.Phone is { } settings)
+        {
+            await AskToNotifyAsync(settings.AlertsEnabled || settings.StatusBarEnabled || settings.MorningEnabled);
+            phone.AlertsEnabled = settings.AlertsEnabled;
+            phone.StatusBarEnabled = settings.StatusBarEnabled;
+            phone.MorningEnabled = settings.MorningEnabled;
+            phone.MorningTime = TimeOnly.ParseExact(settings.MorningTime, "HH:mm", CultureInfo.InvariantCulture);
+            var context = Android.App.Application.Context;
+            StatusBarTemperature.Update(context, phone);
+            PhoneWork.Schedule(context, refreshNow: true);
+            MorningSummary.Schedule(context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
+        }
+
+        return new ImportResult(true, null, backup.Browser);
+    }
+
+    /// <summary>
+    /// The wallpaper's colours on Android 12 and later, as "#rrggbb" by tone name (a1-600 is system_accent1_600),
+    /// for the client's Auto theme. "null" on older versions.
+    /// </summary>
+    public string GetDynamicColors()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            return "null";
+        }
+
+        var context = Android.App.Application.Context;
+        var tones = new Dictionary<string, string>();
+        void Add(string name, int id)
+        {
+            var colour = new Android.Graphics.Color(context.GetColor(id));
+            tones[name] = string.Create(CultureInfo.InvariantCulture, $"#{colour.R:x2}{colour.G:x2}{colour.B:x2}");
+        }
+
+        Add("a1-200", Android.Resource.Color.SystemAccent1200);
+        Add("a1-600", Android.Resource.Color.SystemAccent1600);
+        Add("n1-10", Android.Resource.Color.SystemNeutral110);
+        Add("n1-50", Android.Resource.Color.SystemNeutral150);
+        Add("n1-900", Android.Resource.Color.SystemNeutral1900);
+        Add("n2-50", Android.Resource.Color.SystemNeutral250);
+        Add("n2-100", Android.Resource.Color.SystemNeutral2100);
+        Add("n2-200", Android.Resource.Color.SystemNeutral2200);
+        Add("n2-700", Android.Resource.Color.SystemNeutral2700);
+        Add("n2-800", Android.Resource.Color.SystemNeutral2800);
+        return JsonSerializer.Serialize(tones, AppJson.Default.DictionaryStringString);
+    }
+
     /// <summary>Returns the status code, a newline, then the JSON body.</summary>
     public async Task<string> Api(string url)
     {

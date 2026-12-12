@@ -126,7 +126,15 @@
 .settings-phone input[type="checkbox"] {
     width: 1.1rem;
     height: 1.1rem;
-    accent-color: var(--text-strong);
+    /* --accent is the wallpaper's colour, set only in the app's Auto theme on Android 12 and later. */
+    accent-color: var(--accent, var(--text-strong));
+}
+
+.settings-backup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
 }
 
 .settings-phone input[type="time"] {
@@ -179,6 +187,10 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
+}
+
+.setup-locate {
+    margin-bottom: 4px;
 }
 
 .setup-actions {

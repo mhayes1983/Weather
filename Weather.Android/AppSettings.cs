@@ -77,6 +77,11 @@ public sealed record PhoneSettings(
 [JsonSerializable(typeof(PhoneSettings))]
 [JsonSerializable(typeof(List<SetupAmbientKeys>))]
 [JsonSerializable(typeof(List<AmbientDeviceChoice>))]
+[JsonSerializable(typeof(SettingsBackup))]
+[JsonSerializable(typeof(ExportResult))]
+[JsonSerializable(typeof(ImportResult))]
+[JsonSerializable(typeof(LocationResult))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
 internal sealed partial class AppJson : JsonSerializerContext;
 
 public sealed class SettingsStore
