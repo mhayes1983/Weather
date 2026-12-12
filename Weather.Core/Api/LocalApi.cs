@@ -7,6 +7,7 @@ using Weather.Core.Almanac;
 using Weather.Core.DailyForecast;
 using Weather.Core.Locations;
 using Weather.Core.Models;
+using Weather.Core.Nearby;
 using Weather.Core.Snow;
 using Weather.Core.Station;
 
@@ -23,6 +24,10 @@ public sealed class LocalApi(
     AlertService alerts,
     DailyForecastService dailyForecasts,
     AccuracyService accuracy,
+    NowcastService nowcast,
+    AirQualityService air,
+    AuroraService aurora,
+    RiverService rivers,
     AlmanacService almanac,
     SnowTableService snowTables,
     SnowAlertService snowAlerts,
@@ -50,6 +55,10 @@ public sealed class LocalApi(
                 "/api/daily-forecast" => await GetDailyForecastAsync(value("station")),
                 "/api/discussion" => await GetDiscussionAsync(value("station")),
                 "/api/accuracy" => await GetAccuracyAsync(value("station")),
+                "/api/nowcast" => Found(await nowcast.GetAsync(Station(value("station"))), LocalApiJson.Default.NowcastReport),
+                "/api/air" => Found(await air.GetAsync(Station(value("station"))), LocalApiJson.Default.AirReport),
+                "/api/aurora" => Found(await aurora.GetAsync(Station(value("station"))), LocalApiJson.Default.AuroraReport),
+                "/api/rivers" => Found(await rivers.GetAsync(Station(value("station"))), LocalApiJson.Default.RiverReport),
                 "/api/almanac" => await GetAlmanacAsync(value("station")),
                 "/api/snow/towns" => Ok(snowTables.Towns, LocalApiJson.Default.IReadOnlyListSnowTownSummary),
                 "/api/snow" => await GetSnowAsync(value("zips"), value("start"), value("end")),
@@ -170,6 +179,9 @@ public sealed class LocalApi(
         await dailyForecasts.GetDiscussionAsync(Station(station)) is { } report
             ? Ok(report, LocalApiJson.Default.DiscussionReport)
             : InvalidStation();
+
+    private LocalApiResponse Found<T>(T? report, JsonTypeInfo<T> typeInfo) where T : class =>
+        report is null ? InvalidStation() : Ok(report, typeInfo);
 
     private async Task<LocalApiResponse> GetAccuracyAsync(string? station) =>
         await accuracy.GetAsync(Station(station)) is { } report

@@ -10,6 +10,7 @@ using Weather.Core.Almanac;
 using Weather.Core.Api;
 using Weather.Core.DailyForecast;
 using Weather.Core.Models;
+using Weather.Core.Nearby;
 using Weather.Core.Snow;
 using Weather.Core.Station;
 using Weather.Server.Controllers;
@@ -257,6 +258,34 @@ public class LocalApiTests
     }
 
     [Theory]
+    [InlineData("/api/nowcast", "not/valid")]
+    [InlineData("/api/nowcast", "home")]
+    [InlineData("/api/air", "not/valid")]
+    [InlineData("/api/air", "home")]
+    [InlineData("/api/aurora", "not/valid")]
+    [InlineData("/api/aurora", "home")]
+    [InlineData("/api/rivers", "not/valid")]
+    [InlineData("/api/rivers", "home")]
+    public async Task NearbyMatchesTheController(string path, string station)
+    {
+        using var services = Services("{}");
+        var controller = new NearbyController(
+            services.GetRequiredService<NowcastService>(),
+            services.GetRequiredService<AirQualityService>(),
+            services.GetRequiredService<AuroraService>(),
+            services.GetRequiredService<RiverService>());
+        var response = await Ask(services, path, ("station", station));
+
+        switch (path)
+        {
+            case "/api/nowcast": AssertSame(await controller.GetNowcast(station), response); break;
+            case "/api/air": AssertSame(await controller.GetAir(station), response); break;
+            case "/api/aurora": AssertSame(await controller.GetAurora(station), response); break;
+            default: AssertSame(await controller.GetRivers(station), response); break;
+        }
+    }
+
+    [Theory]
     [InlineData("not/valid")]
     [InlineData("KMETEST1")]
     [InlineData("home")]
@@ -336,6 +365,7 @@ public class LocalApiTests
         Assert.Equal(expected, await check.CheckWeatherUndergroundAsync("a key"));
         Assert.Equal(expected, await check.CheckAmbientWeatherAsync("a key", "another"));
         Assert.Equal(expected, await check.CheckWeatherApiAsync("a key"));
+        Assert.Equal(expected, await check.CheckAirNowAsync("a key"));
         Assert.Contains("apiKey=a%20key", http.Requests[0].RequestUri!.AbsoluteUri);
     }
 

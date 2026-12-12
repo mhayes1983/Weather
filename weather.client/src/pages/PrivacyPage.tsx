@@ -46,13 +46,16 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 passed on to these services:
             </p>
             <ul>
-                <li>Open-Meteo: forecasts, past forecasts for comparing models with a station, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
+                <li>Open-Meteo: forecasts, past forecasts for comparing models with a station, rain in the next hour, modelled air quality, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
                 <li>National Weather Service: forecasts and alerts</li>
                 <li>Weather Underground: forecasts, station readings and station search</li>
                 <li>Ambient Weather: readings from the stations on the configured accounts</li>
                 <li>ACIS: averages, records and climate station measurements</li>
                 <li>US Naval Observatory: sun and moon data</li>
                 <li>NOAA Tides and Currents: tide predictions. It's sent a tide station ID and dates, not a ZIP code; the nearest station is picked on the server from NOAA's list</li>
+                <li>AirNow: measured outdoor air quality near a station's location, only when an AirNow key is set</li>
+                <li>National Water Prediction Service: river gauges near a station's location, their levels and forecasts</li>
+                <li>NOAA Space Weather Prediction Center: the aurora forecast. It's sent nothing about you or your location; the same files serve every station</li>
                 <li>Zippopotam.us: ZIP code locations</li>
                 <li>NewsCenter Maine: Maine forecasts</li>
                 <li>WeatherAPI.com: snow, rain and wind forecasts</li>
@@ -70,7 +73,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
             <h2>The Android app</h2>
             <p>
                 The Android app has no server. It runs on your phone and contacts the data sources above directly, so they can
-                see your IP address, and it uses any Weather Underground, Ambient Weather and WeatherAPI.com keys you enter. It also calls NOAA
+                see your IP address, and it uses any Weather Underground, Ambient Weather, WeatherAPI.com and AirNow keys you enter. It also calls NOAA
                 and OpenStreetMap for radar, as a browser does.
             </p>
             <ul>

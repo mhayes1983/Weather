@@ -5,6 +5,8 @@ import { stationName } from '../stationNames';
 import CurrentConditions from '../components/CurrentConditions';
 import StationCharts from '../components/StationCharts';
 import StationAlerts from '../components/StationAlerts';
+import Nowcast from '../components/Nowcast';
+import OutdoorAir from '../components/OutdoorAir';
 import StationAlmanac from '../components/StationAlmanac';
 import StationHeader, { type StationControls } from '../components/StationHeader';
 import type { Unit } from '../temperature';
@@ -125,6 +127,7 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
             </StationHeader>
 
             <StationAlerts station={selected} onNavigate={onNavigate} />
+            {report && report.status !== 'NeedsKey' && <Nowcast station={selected} />}
 
             {error && <p className="error" role="alert">{error}</p>}
             {!report && !error && <p>Loading station…</p>}
@@ -158,7 +161,11 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
             {history.length > 0 && <StationCharts history={history} range={range} unit={unit} maxGapMinutes={maxGapMinutes} />}
 
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}
-            {report && report.status !== 'NeedsKey' && <StationAlmanac station={selected} unit={unit} />}
+            {report && report.status !== 'NeedsKey' &&
+                <div className="almanac-row">
+                    <StationAlmanac station={selected} unit={unit} />
+                    <OutdoorAir station={selected} />
+                </div>}
 
             {current &&
                 <footer className="attribution">
