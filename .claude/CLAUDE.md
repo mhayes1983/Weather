@@ -42,7 +42,7 @@ The site runs at https://localhost:54777. If the build reports locked files, Vis
 
 Runs on TrueNAS as a Docker custom app (`deploy/truenas-compose.yaml`). `.github/workflows/publish-image.yml` publishes the image from `master`. The container serves plain HTTP on 8080, so HTTPS redirection is Development only. User-secrets don't load there, so keys come from environment variables such as `Weather__WeatherUnderground__ApiKey`.
 
-Version 2 is built on the long-lived `v2` branch. Each piece is a `v2-…` branch with a PR into `v2` (git can't hold `v2` and `v2/…` together), `master` is merged into `v2` as it moves, and nothing deploys until `v2` is merged into `master` with the app raised to 2.0.
+Version 2 was built on the long-lived `v2` branch, one `v2-…` branch and PR per piece (git can't hold `v2` and `v2/…` together), and released by merging `v2` into `master` with the app at 2.0 (15). For another long piece of work, the same pattern keeps `master` deployable.
 
 Android releases come from `.github/workflows/android-release.yml`. To release a version, raise `ApplicationDisplayVersion` and `ApplicationVersion` (which must always go up) in `Weather.Android.csproj`. When that reaches `master`, the workflow builds the signed APK and creates the `android-v{version}` tag and GitHub release. A version that's already released is skipped, and pushing an `android-v*` tag still works.
 

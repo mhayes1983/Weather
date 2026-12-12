@@ -20,7 +20,8 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Several Ambient Weather stations, from one or more accounts, each with its own name and ZIP code, and a Rename button that names any station in that browser
 - Settings for °F/°C and Auto, Light and Dark themes, with Auto following the device
 - ZIP code search
-- Usable on a phone, and as an Android app
+- Station lookups and looked-up stations limited per address, to protect the shared Weather Underground allowance
+- Usable on a phone, and as an Android app with a home screen widget, alert notifications, the temperature in the status bar, a morning summary, pull to refresh, Use my location in setup, settings export and import, and Material You colours
 
 ## Forecast sources
 
