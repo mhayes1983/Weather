@@ -1101,8 +1101,14 @@ thead th.measure-header {
     opacity: 0.75;
 }
 
-.discussion-card {
+.discussion-card,
+.accuracy-card {
     margin-top: 16px;
+}
+
+.accuracy-table tbody th {
+    font-weight: 500;
+    text-align: left;
 }
 
 .discussion-card h3 {

@@ -130,6 +130,13 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li>Sources with the most days of forecast come first. Use the column list to hide sources, and drag a column heading to move it. These changes reset when you reload the page.</li>
                 <li>Blank cells are normal. Sources forecast different numbers of days (HRRR and HRDPS only about 2), NBM and HRRR cover the US only, and NewsCenter Maine covers Maine ZIP codes only.</li>
                 <li>A source that can't be reached shows an error in its column, or its last good data if it has any.</li>
+                <li>
+                    <strong>How the models have done</strong>, below the table, compares each Open-Meteo model's morning lows and afternoon
+                    highs over the last week with what the selected station measured, whatever ZIP code is typed. Each number is how many
+                    degrees off it was on average, for forecasts made 1 to 3 and 4 to 7 days ahead, and warm or cold says which way it
+                    leaned. It loads only when opened. Only Open-Meteo's models are scored, because Open-Meteo keeps its past forecasts and
+                    nothing here is stored, and it needs a station with its own readings, so a modelled ZIP has nothing to compare.
+                </li>
             </ul>
 
             <h2>Storm Forecast</h2>
