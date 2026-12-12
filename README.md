@@ -265,6 +265,8 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 `Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io keys and MET Norway's app name and contact, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
 
+A home screen widget shows the default station's temperature and sky, today's high and low and the time of the reading, and opens the app when tapped. **Alert notifications** in Settings posts each new NWS alert for the default station once. Both follow the default station, any name you give it and the °F/°C setting. While a widget is placed or alerts are on, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the widget's last values and their time, and posts nothing, so it never looks like "no alerts". Only those few values and the alert IDs already shown are kept, in the app's preferences.
+
 With the phone attached by USB:
 
 ```bash
@@ -361,18 +363,14 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 
 ### Android app
 
-- Home screen widget with the temperature, sky, today's high and low and the time updated (M–L)
-- NWS alert notifications for the default station (M)
 - Notifications when station readings cross thresholds: frost, gusts, rain starting, lightning, leaks, low batteries (M)
-- Temperature in the status bar (S after the widget)
+- Temperature in the status bar (S)
 - App shortcuts to Maps, Daily and Storm (S)
 - Pull to refresh (S)
-- Morning summary notification (S after notifications)
+- Morning summary notification (S)
 - Use my location in setup to find the ZIP and nearest station (M)
 - Export and import settings, never keys (S–M)
 - Material You colours in the Auto theme (M)
-
-The widget and notifications poll in the background and need their last values kept, so the rules on polling and in-memory caching would need changing first.
 
 ### Site
 

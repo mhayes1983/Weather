@@ -1,6 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useState } from 'react';
 import { fetchStations, type StationSummary } from './api/station';
-import { currentSetup } from './appBridge';
+import { currentSetup, setPhoneDisplay } from './appBridge';
 import ErrorBoundary from './components/ErrorBoundary';
 import NavBar from './components/NavBar';
 import SettingsPanel from './components/SettingsPanel';
@@ -16,7 +16,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import StationPage from './pages/StationPage';
 import TermsPage from './pages/TermsPage';
 import { addSavedStation, loadSavedStations, removeSavedStation, watchSavedStations } from './savedStations';
-import { loadStationNames, renameStation, watchStationNames } from './stationNames';
+import { loadStationNames, renameStation, stationName, watchStationNames } from './stationNames';
 import { loadUnit, saveUnit, type Unit } from './temperature';
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme';
 import { forecastDate, useRoute, type Route } from './useRoute';
@@ -89,6 +89,15 @@ function App() {
     }, []);
 
     useEffect(() => watchSavedStations(setSavedStations), []);
+
+    // The phone's widget and alerts follow the default station, its given name and the unit.
+    useEffect(() => {
+        if (import.meta.env.MODE === 'app') {
+            setPhoneDisplay(defaultStation, stationName(stationNames, defaultStation, undefined) ?? null, unit).catch(() => {
+                // The widget keeps its last station until the next change reaches it.
+            });
+        }
+    }, [defaultStation, stationNames, unit]);
 
     useEffect(() => watchStationNames(setStationNames), []);
 

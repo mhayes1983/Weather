@@ -76,6 +76,29 @@ export function currentSetup() {
     return setupState;
 }
 
+export interface PhoneSettings {
+    alertsEnabled: boolean;
+    notificationsAllowed: boolean;
+}
+
+/**
+ * The widget and background refresh run outside the WebView, so they can't read localStorage: the phone is
+ * told the default station, the name given to it in this app (display only) and the unit whenever they change.
+ */
+export function setPhoneDisplay(stationId: string, stationName: string | null, unit: string) {
+    return window.HybridWebView.InvokeDotNet('SetPhoneDisplay', [stationId, stationName, unit]);
+}
+
+export async function getPhoneSettings() {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet('GetPhoneSettings') as string) as PhoneSettings;
+}
+
+/** Turning alerts on asks Android for permission to notify, if it hasn't been given. */
+export async function setAlertNotifications(enabled: boolean) {
+    const result = await window.HybridWebView.InvokeDotNet('SetAlertNotifications', [enabled ? 'true' : 'false']);
+    return JSON.parse(result as string) as PhoneSettings;
+}
+
 export function getSetupState() {
     return window.HybridWebView.InvokeDotNet('GetSetupState').then(result => JSON.parse(result as string) as SetupState);
 }

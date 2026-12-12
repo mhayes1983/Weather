@@ -11,8 +11,49 @@ namespace Weather.Mobile;
 /// What the React client can call. Values cross as strings, and keys only ever go one way:
 /// the client is told whether a key is saved, never what it is.
 /// </summary>
-public sealed class AppBridge(AppHost host, SettingsStore store)
+public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phone)
 {
+    /// <summary>
+    /// The client's default station, the name the person gave it (if any) and its unit, for the widget and the
+    /// background refresh, which can't read the WebView's storage. Sent whenever any of them changes.
+    /// </summary>
+    public void SetPhoneDisplay(string stationId, string? stationName, string unit)
+    {
+        var changed = phone.StationId != stationId;
+        phone.StationId = stationId;
+        phone.StationName = string.IsNullOrWhiteSpace(stationName) ? null : stationName;
+        phone.Celsius = unit == "C";
+        if (changed)
+        {
+            // A new station needs its own values, and may need a different interval.
+            phone.Widget = new WidgetValues(phone.StationName, null, null, null, null, null);
+            phone.SeenAlerts = new HashSet<string>();
+        }
+
+        var context = Android.App.Application.Context;
+        WeatherWidget.Redraw(context);
+        PhoneWork.Schedule(context, refreshNow: changed);
+    }
+
+    /// <summary>Whether alert notifications are on, and whether Android lets the app post them.</summary>
+    public string GetPhoneSettings() =>
+        JsonSerializer.Serialize(new PhoneSettings(phone.AlertsEnabled, AlertNotifier.CanNotify(Android.App.Application.Context)), AppJson.Default.PhoneSettings);
+
+    /// <summary>Turning alerts on asks for permission to notify, on Android 13 and later, at that moment.</summary>
+    public async Task<string> SetAlertNotifications(string value)
+    {
+        var enabled = value == "true";
+        var context = Android.App.Application.Context;
+        if (enabled && !AlertNotifier.CanNotify(context))
+        {
+            await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.PostNotifications>);
+        }
+
+        phone.AlertsEnabled = enabled;
+        PhoneWork.Schedule(context, refreshNow: enabled);
+        return GetPhoneSettings();
+    }
+
     /// <summary>Returns the status code, a newline, then the JSON body.</summary>
     public async Task<string> Api(string url)
     {
