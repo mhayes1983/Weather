@@ -39,23 +39,30 @@ public static class MorningSummary
         var delay = PhoneDisplay.UntilNext(DateTime.Now, state.MorningTime);
         var request = new OneTimeWorkRequest.Builder(Java.Lang.Class.FromType(typeof(MorningWorker)))
             .SetInitialDelay((long)delay.TotalMilliseconds, TimeUnit.Milliseconds!)!
-            .SetConstraints(new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build())
+            .SetConstraints(new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build())!
+            // Retries come 1 and then 2 more minutes later, so the last is after a failure's 2-minute cache ends.
+            .SetBackoffCriteria(BackoffPolicy.Linear!, 60, TimeUnit.Seconds!)!
             .Build();
         manager.EnqueueUniqueWork(UniqueName, policy, (OneTimeWorkRequest)request);
     }
 
-    /// <summary>Returns false when the forecast failed, so the job can try again before posting without it.</summary>
+    /// <summary>
+    /// Returns false when the forecast or the alert check failed, so the job can try again before posting
+    /// without it.
+    /// </summary>
     public static async Task<bool> PostAsync(Context context, AppHost host, PhoneState state, bool lastTry)
     {
         var stationId = state.StationId;
-        var forecast = await Try(() => host.Get<DailyForecastService>().GetAsync(stationId));
-        if (forecast is not { Status: SourceStatus.Ok } && !lastTry)
+        var forecastTask = Try(() => host.Get<DailyForecastService>().GetAsync(stationId));
+        var alertsTask = Try(() => host.Get<AlertService>().GetAsync(stationId));
+        var (forecast, alerts) = (await forecastTask, await alertsTask);
+        if ((forecast is not { Status: SourceStatus.Ok } || alerts is not { Status: SourceStatus.Ok }) && !lastTry)
         {
             return false;
         }
 
-        var alerts = await Try(() => host.Get<AlertService>().GetAsync(stationId));
-        var name = state.StationName ?? forecast?.StationName ?? state.Widget.StationName ?? "Your station";
+        // The reading's name before the forecast's, which for a modelled home station is only its ZIP, as on the widget.
+        var name = state.StationName ?? state.Widget.StationName ?? forecast?.StationName ?? "Your station";
         var (title, text) = PhoneDisplay.MorningSummary(name, forecast, alerts, fahrenheit => WeatherWidget.Degrees(fahrenheit, state.Celsius));
 
         if (!AlertNotifier.CanNotify(context))
@@ -111,7 +118,7 @@ public static class MorningSummary
 [Register("com.mhayes1983.weather.MorningWorker")]
 public sealed class MorningWorker(Context context, WorkerParameters parameters) : Worker(context, parameters)
 {
-    // A failed forecast is tried again twice (WorkManager backs off from 30 seconds) before posting without it.
+    // A failed forecast or alert check is tried again twice before posting without it.
     private const int Tries = 3;
 
     public override Result DoWork()

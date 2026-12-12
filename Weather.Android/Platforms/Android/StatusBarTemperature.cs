@@ -10,13 +10,18 @@ using Weather.Core.Phone;
 namespace Weather.Mobile;
 
 /// <summary>
-/// The temperature in the status bar: a silent, low-importance ongoing notification whose small icon is the
-/// temperature drawn as text. It shows the widget's saved values, so it's redrawn whenever they change, and is
+/// The temperature in the status bar: a silent ongoing notification whose small icon is the temperature drawn
+/// as text. Its channel is default importance with no sound or vibration, because Pixels hide low-importance
+/// (silent) notifications' icons from the status bar. It shows the widget's saved values, so it's redrawn whenever they change, and is
 /// off by default. It stays on the phone (not sent to a watch).
 /// </summary>
 public static class StatusBarTemperature
 {
-    private const string ChannelId = "weather-status";
+    private const string ChannelId = "weather-status-bar";
+
+    // The first channel was low importance, which kept the icon out of the status bar. Importance can't be
+    // raised once a channel exists, so it's replaced.
+    private const string OldChannelId = "weather-status";
     private const int NotificationId = 2;
 
     public static void Update(Context context, PhoneState state)
@@ -47,7 +52,7 @@ public static class StatusBarTemperature
             .SetOnlyAlertOnce(true)!
             .SetShowWhen(false)!
             .SetLocalOnly(true)!
-            .SetPriority(NotificationCompat.PriorityLow)!
+            .SetPriority(NotificationCompat.PriorityDefault)!
             .SetCategory(NotificationCompat.CategoryStatus)!
             .SetContentIntent(tap)!
             .Build()!;
@@ -89,11 +94,15 @@ public static class StatusBarTemperature
             return;
         }
 
-        var channel = new NotificationChannel(ChannelId, "Temperature in the status bar", NotificationImportance.Low)
+        var manager = (NotificationManager)context.GetSystemService(Context.NotificationService)!;
+        manager.DeleteNotificationChannel(OldChannelId);
+        var channel = new NotificationChannel(ChannelId, "Temperature in the status bar", NotificationImportance.Default)
         {
             Description = "Your default station's temperature, shown in the status bar",
         };
+        channel.SetSound(null, null);
+        channel.EnableVibration(false);
         channel.SetShowBadge(false);
-        ((NotificationManager)context.GetSystemService(Context.NotificationService)!).CreateNotificationChannel(channel);
+        manager.CreateNotificationChannel(channel);
     }
 }
