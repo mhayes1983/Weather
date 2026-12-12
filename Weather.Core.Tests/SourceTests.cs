@@ -260,6 +260,7 @@ public class SourceTests
         Assert.Equal(38.5, snow.Gusts!.Max(gust => gust.Mph));
         Assert.StartsWith("/forecast/pirate-key/43.9281,-69.9656", http.Requests[0].RequestUri!.AbsolutePath);
         Assert.Contains("extend=hourly", http.Requests[0].RequestUri!.Query);
+        Assert.Contains("version=2", http.Requests[0].RequestUri!.Query);
         Assert.Single(http.Requests);
     }
 

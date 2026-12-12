@@ -8,7 +8,8 @@ namespace Weather.Core.Sources;
 /// <summary>
 /// Pirate Weather, a Dark Sky-style API: <c>extend=hourly</c> gives 168 hours. Its daily low is the night after the
 /// date, so the columns use the hours and the shared windows instead. Each hour starts at its <c>time</c>; snow is
-/// <c>snowAccumulation</c> and water <c>precipIntensity</c>, which is always liquid equivalent, over the hour.
+/// <c>snowAccumulation</c>, which only <c>version=2</c> returns, and water <c>precipIntensity</c>, which is always liquid
+/// equivalent, over the hour.
 /// </summary>
 public sealed class PirateWeatherProvider(
     IHttpClientFactory httpClientFactory,
@@ -33,7 +34,7 @@ public sealed class PirateWeatherProvider(
         {
             var url = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{Endpoint}/{Uri.EscapeDataString(options.Value.PirateWeather.ApiKey!)}/{location.Latitude:0.####},{location.Longitude:0.####}?units=us&extend=hourly&exclude=currently,minutely,daily,alerts,day_night");
+                $"{Endpoint}/{Uri.EscapeDataString(options.Value.PirateWeather.ApiKey!)}/{location.Latitude:0.####},{location.Longitude:0.####}?units=us&extend=hourly&version=2&exclude=currently,minutely,daily,alerts,day_night");
             return Read(await httpClientFactory.CreateClient(WeatherHttp.ClientName).GetStringAsync(url, cancellationToken));
         });
 
