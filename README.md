@@ -109,7 +109,7 @@ Each push to `master` builds a container image and publishes it to `ghcr.io/mhay
 3. Replace the three key placeholders with your Weather Underground and Ambient Weather keys, on the NAS only. The WeatherAPI.com, AirNow and extra forecast keys, MET Norway's app name and contact, a second Ambient Weather account and station names and ZIP codes are optional and commented out.
 4. Open `http://<nas-ip>:8085`.
 
-To update, redeploy the app, which pulls the latest image. The site serves plain HTTP, and it accepts any Weather Underground station ID, which uses your shared API limit. Keep it on your own network and use a VPN such as Tailscale for outside access.
+To update, redeploy the app, which pulls the latest image. The site serves plain HTTP, and it accepts any Weather Underground station ID, which uses your shared API limit. Lookups and looked-up stations are limited per IP address, but ZIP codes on the Temperature and Storm Forecast tables aren't, and each new one uses the Weather Underground forecast. Keep it on your own network and use a VPN such as Tailscale for outside access.
 
 ## Daily Forecast
 
@@ -184,6 +184,8 @@ Other stations are fetched only while selected, and results are cached so they d
 
 Type a ZIP code or Weather Underground station ID into **Find a station** to add one. A ZIP code picks the closest station that has reported in the last hour and is sending a temperature. Added stations stay in that browser's dropdown, and the ✕ button removes one. The list holds 20 stations, and when it's full you need to remove one before adding another.
 
+To protect the shared Weather Underground limit, the site allows each address 10 lookups and 30 new looked-up stations an hour (`RateLimits`). A station counts once an hour however often its pages are opened, and configured, Ambient Weather and Open-Meteo stations never count. Over a limit, the page says how long to wait. Addresses are told apart by IP, so a reverse proxy in front of the site would put everyone under one limit.
+
 Select a station and click its star to make it your default. It then opens on every visit to the site in that browser, and it's saved only in that browser, with no accounts or server storage. Clicking the star again goes back to the home station.
 
 ## Project structure
@@ -210,6 +212,9 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `FreeSourceCacheMinutes` | 60 | How long to keep results from sources without a key |
 | `ErrorRetryMinutes` | 5 | How long to wait before retrying a failed source |
 | `AlertCacheMinutes` | 2 | How long to keep a station's alerts |
+| `RateLimits:LookupsPerWindow` | 10 | Station lookups each IP address may make per window |
+| `RateLimits:NewStationsPerWindow` | 30 | Looked-up Weather Underground stations each IP address may open per window, each counted once |
+| `RateLimits:WindowMinutes` | 60 | The window, in minutes. `RateLimits:Enabled` false turns the limits off |
 | `WeekHistoryTimeoutSeconds` | 60 | How long to wait for a station's 7-day history, which for Ambient Weather is about 7 calls at one a second |
 | `WeatherUnderground:CacheMinutes` | 60 | How long to keep Weather Underground results |
 | `WeatherApi:ForecastDays` | 3 | Days WeatherAPI.com forecasts on its free plan |
@@ -339,6 +344,8 @@ Returns yesterday, today and tomorrow, each with the high, low, precipitation an
 
 Finds a station by ZIP code or ID. It returns 400 for a badly formed value, 404 when nothing has reported in the last hour, and 503 when Weather Underground can't be reached or no key is set.
 
+On the site, this and any endpoint naming a looked-up Weather Underground station (`id` or `station`) return 429 with `Retry-After` and a problem detail once an address passes its limit (see Settings). The app has no limits.
+
 `GET /api/stations/lookup?q=04086&source=open-meteo`
 
 Returns an Open-Meteo station for a ZIP code, with an ID such as `om-04086`. It needs no key and makes no Weather Underground calls. It returns 400 for a badly formed ZIP code, 404 for an unknown one, and 503 when the ZIP code can't be checked.
@@ -381,7 +388,6 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 ### Site
 
 - Installable site (PWA), which needs HTTPS in front of the TrueNAS container (S)
-- Rate limiting on station lookups, needed before the site could leave a private network (M)
 
 ## Data use
 

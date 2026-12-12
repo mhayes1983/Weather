@@ -157,6 +157,19 @@ export interface StationMatch {
 
 export type StationLookupSource = 'nearest' | 'open-meteo';
 
+/**
+ * The site limits looked-up stations per address (429), and its message says when to try again, so it's shown
+ * in place of the general one.
+ */
+async function stationError(response: Response, fallback: string) {
+    if (response.status === 429) {
+        const problem = await response.json().catch(() => null) as { detail?: string } | null;
+        return new Error(problem?.detail ?? 'Too many new stations from this address. Try again later.');
+    }
+
+    return new Error(fallback);
+}
+
 export async function lookUpStation(query: string, source: StationLookupSource, signal: AbortSignal): Promise<StationMatch> {
     const sourceQuery = source === 'open-meteo' ? '&source=open-meteo' : '';
     const response = await fetch(`/api/stations/lookup?q=${encodeURIComponent(query)}${sourceQuery}`, { signal });
@@ -181,7 +194,7 @@ export async function fetchStations(signal: AbortSignal): Promise<StationSummary
 export async function fetchStationWeek(id: string, signal: AbortSignal): Promise<StationWeekHistory> {
     const response = await fetch(`/api/station/history?id=${encodeURIComponent(id)}`, { signal });
     if (!response.ok) {
-        throw new Error('The 7-day history could not be loaded.');
+        throw await stationError(response, 'The 7-day history could not be loaded.');
     }
 
     return await response.json() as StationWeekHistory;
@@ -190,7 +203,7 @@ export async function fetchStationWeek(id: string, signal: AbortSignal): Promise
 export async function fetchStation(id: string, signal: AbortSignal): Promise<StationReport> {
     const response = await fetch(`/api/station?id=${encodeURIComponent(id)}`, { signal });
     if (!response.ok) {
-        throw new Error('The station data could not be loaded.');
+        throw await stationError(response, 'The station data could not be loaded.');
     }
 
     return await response.json() as StationReport;

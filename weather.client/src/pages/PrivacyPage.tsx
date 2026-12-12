@@ -43,7 +43,8 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
             <h2>Data sources the server contacts</h2>
             <p>
                 The server requests data on your behalf, sending a ZIP code, station ID or coordinates. Your IP address isn't
-                passed on to these services:
+                passed on to these services. To limit station lookups, the server keeps your IP address in memory with a count
+                of your lookups and the Weather Underground stations you've opened for up to an hour. It isn't logged or saved.
             </p>
             <ul>
                 <li>Open-Meteo: forecasts, past forecasts for comparing models with a station, rain in the next hour, modelled air quality, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
