@@ -33,8 +33,8 @@ public sealed record SnowResult(
         IReadOnlyList<DepthPoint>? depth = null) =>
         new(SourceStatus.Ok, periods, fetchedAt, null, ice, liquid, gusts, depth);
 
-    public static SnowResult NeedsKey() =>
-        new(SourceStatus.NeedsKey, [], null, "Needs key");
+    public static SnowResult NeedsKey(string message = "Needs key") =>
+        new(SourceStatus.NeedsKey, [], null, message);
 
     public static SnowResult Error(string message) =>
         new(SourceStatus.Error, [], null, message);

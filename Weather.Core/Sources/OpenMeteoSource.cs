@@ -24,13 +24,6 @@ public sealed class OpenMeteoSource(
 
     public bool AppliesTo(ForecastLocation location) => true;
 
-    // The daily min and max cover midnight to midnight, so a front can put a day's "high" at 2am or its
-    // "low" late that night. Hours give the afternoon high and the morning low people mean instead.
-    private const int HighStartHour = 9;
-    private const int HighHours = 10; // 9am to 7pm
-    private const int LowStartHour = 19;
-    private const int LowHours = 14; // 7pm the evening before to 9am
-
     public async Task<SourceResult> GetDailyTemperaturesAsync(ForecastLocation location, CancellationToken cancellationToken)
     {
         // The day before is included so today's morning low has its evening hours. Every model on this
@@ -49,40 +42,13 @@ public sealed class OpenMeteoSource(
         var values = hourly.TryGetProperty($"temperature_2m_{model}", out var series) ? series : hourly.GetProperty("temperature_2m");
 
         // Models that end before the requested range return null for the remaining hours.
-        var temperatures = new Dictionary<DateTime, double?>();
+        var temperatures = new Dictionary<DateTime, (double Low, double High)?>();
         for (var i = 0; i < times.GetArrayLength(); i++)
         {
             var time = DateTime.ParseExact(times[i].GetString()!, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
-            temperatures[time] = values[i].ValueKind == JsonValueKind.Number ? values[i].GetDouble() : null;
+            temperatures[time] = values[i].ValueKind == JsonValueKind.Number ? (values[i].GetDouble(), values[i].GetDouble()) : null;
         }
 
-        var results = new List<DailyTemperatures>();
-        foreach (var date in temperatures.Keys.Select(DateOnly.FromDateTime).Distinct())
-        {
-            var high = Extreme(temperatures, date.ToDateTime(new TimeOnly(HighStartHour, 0)), HighHours, Enumerable.Max);
-            var low = Extreme(temperatures, date.AddDays(-1).ToDateTime(new TimeOnly(LowStartHour, 0)), LowHours, Enumerable.Min);
-            if (high is not null || low is not null)
-            {
-                results.Add(new DailyTemperatures(date, high, low));
-            }
-        }
-
-        return SourceResult.Ok(results, timeProvider.GetUtcNow());
-    }
-
-    // A window needs every hour, so a model that ends partway through it doesn't give a partial value.
-    // One missing hour is allowed, for the hour a spring clock change skips.
-    private static int? Extreme(
-        Dictionary<DateTime, double?> temperatures, DateTime start, int hours, Func<IEnumerable<double>, double> pick)
-    {
-        var window = Enumerable.Range(0, hours)
-            .Select(hour => start.AddHours(hour))
-            .Where(temperatures.ContainsKey)
-            .Select(time => temperatures[time])
-            .ToList();
-
-        return window.Count >= hours - 1 && window.All(value => value is not null)
-            ? Temperature.ToWholeDegrees(pick(window.Select(value => value!.Value)))
-            : null;
+        return SourceResult.Ok(HourlyWindows.Daily(temperatures), timeProvider.GetUtcNow());
     }
 }

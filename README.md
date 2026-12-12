@@ -45,6 +45,12 @@ The Temperature Forecast and Storm Forecast tables use the same short names, set
 | NCM-I | [NewsCenter Maine](https://www.newscentermaine.com/10-day), Bangor 10-Day | 10 | No |
 | WU | Weather Underground | 6 | Yes, a personal weather station key |
 | NWS | [National Weather Service](https://www.weather.gov/documentation/services-web-api) | About 7 | No |
+| MET | [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation), hourly then 6-hourly | About 9 | No, but an app name and contact (`MetNorway:UserAgent`) |
+| PW | [Pirate Weather](https://pirateweather.net/) | 7 | Yes, free |
+| VC | [Visual Crossing](https://www.visualcrossing.com/weather-api/) | 2 without a key, 15 with one | Optional, free |
+| TMRW | [Tomorrow.io](https://www.tomorrow.io/weather-api/) | 5 | Yes, free |
+
+MET, PW, VC and TMRW are read once per location for both tables. Their Storm Forecast rows have snow, rain and gusts, except MET, which has rain only. Without a key, Visual Crossing still gives storm totals for 15 days.
 
 The Storm Forecast page also uses WAPI ([WeatherAPI.com](https://www.weatherapi.com/), 3 days on the free plan, needs a key), and has manual rows for NCM, WMTW and WGME, whose snow totals are only published as map images. Its reports come from NWS Local Storm Reports via the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/).
 
@@ -74,6 +80,8 @@ You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.j
 
    Optionally, add a [WeatherAPI.com](https://www.weatherapi.com/) key for its Storm Forecast row the same way, as `Weather:WeatherApi:ApiKey`, and an [AirNow](https://docs.airnowapi.org/) key for measured outdoor air quality as `Weather:AirNow:ApiKey`. Without AirNow, the Station page shows Open-Meteo's modelled air quality.
 
+   For more forecast columns, add [Pirate Weather](https://pirateweather.net/) (`Weather:PirateWeather:ApiKey`), [Tomorrow.io](https://www.tomorrow.io/weather-api/) (`Weather:TomorrowIo:ApiKey`) and, for 15 days instead of 2, [Visual Crossing](https://www.visualcrossing.com/weather-api/) (`Weather:VisualCrossing:ApiKey`) keys. MET Norway needs no key, but its terms ask each app to name itself with a contact, so its column waits for `Weather:MetNorway:UserAgent`, such as `WeatherTable/1.0 you@example.com`.
+
 3. Create an API key and an application key on your [AmbientWeather.net account page](https://ambientweather.net/account), then add them. Without both, the station page asks for keys and the forecast table still works. Every station on the account appears; to name them, give them ZIP codes or add more accounts, see [Your Ambient Weather stations](#your-ambient-weather-stations).
 
    ```bash
@@ -98,7 +106,7 @@ Each push to `master` builds a container image and publishes it to `ghcr.io/mhay
 
 1. If the GitHub package is private, make it public or add `ghcr.io` credentials under Apps > Configuration > Manage Container Registries on the NAS.
 2. In TrueNAS, go to Apps > Discover Apps > Install via YAML and paste `deploy/truenas-compose.yaml`.
-3. Replace the three key placeholders with your Weather Underground and Ambient Weather keys, on the NAS only. The WeatherAPI.com key, a second Ambient Weather account and station names and ZIP codes are optional and commented out.
+3. Replace the three key placeholders with your Weather Underground and Ambient Weather keys, on the NAS only. The WeatherAPI.com, AirNow and extra forecast keys, MET Norway's app name and contact, a second Ambient Weather account and station names and ZIP codes are optional and commented out.
 4. Open `http://<nas-ip>:8085`.
 
 To update, redeploy the app, which pulls the latest image. The site serves plain HTTP, and it accepts any Weather Underground station ID, which uses your shared API limit. Keep it on your own network and use a VPN such as Tailscale for outside access.
@@ -199,6 +207,12 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `WeatherApi:CacheMinutes` | 60 | How long to keep WeatherAPI.com results |
 | `AirNow:ApiKey` | none | AirNow key for measured outdoor air quality; keep it in user-secrets |
 | `AirNow:CacheMinutes` | 60 | How long to keep AirNow results |
+| `MetNorway:UserAgent` | none | An app name and contact for MET Norway, which its terms require. Its column says "Needs setup" until it's set |
+| `MetNorway:CacheMinutes` | 60 | How long to keep MET Norway results |
+| `PirateWeather:ApiKey` | none | Pirate Weather key; keep it in user-secrets |
+| `VisualCrossing:ApiKey` | none | Optional Visual Crossing key, for hourly detail on all 15 days; keep it in user-secrets |
+| `TomorrowIo:ApiKey` | none | Tomorrow.io key; keep it in user-secrets |
+| `PirateWeather:CacheMinutes`, `VisualCrossing:CacheMinutes`, `TomorrowIo:CacheMinutes` | 60 | How long to keep each one's results. Each call serves both tables |
 | `SnowTowns` | See file | Towns the Storm Forecast page starts with, in column order |
 | `AmbientWeather:MacAddress` | None | Device to use as the home station. Otherwise the first account's first device is home |
 | `AmbientWeather:Accounts` | None | More Ambient Weather accounts, each with an `ApiKey` and `ApplicationKey`. Every device on every account is shown |
@@ -240,7 +254,7 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 ## Android app
 
-`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com and AirNow keys, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
+`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io keys and MET Norway's app name and contact, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
 
 With the phone attached by USB:
 
@@ -339,7 +353,6 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 ### Free APIs
 
 - More map layers: NOHRSC snow depth, NDFD snowfall, WPC rainfall, SPC outlooks, NHC storm cones, HRRR smoke (S each)
-- More forecast columns: MET Norway (no key, needs an identifying User-Agent), Pirate Weather, Visual Crossing, Tomorrow.io (S each)
 
 ### Android app
 

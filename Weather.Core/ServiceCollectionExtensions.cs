@@ -94,11 +94,21 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IForecastSource, WeatherUndergroundSource>();
         services.AddSingleton<IForecastSource, NwsSource>();
 
+        // Services read once per location for both pages: a temperature column and a storm row each.
+        AddStepProvider<MetNorwayProvider>(services);
+        AddStepProvider<PirateWeatherProvider>(services);
+        AddStepProvider<VisualCrossingProvider>(services);
+        AddStepProvider<TomorrowIoProvider>(services);
+
         // Snow Forecast rows, in this order. NewsCenter Maine, WMTW and WGME publish snow only as maps,
         // so the page has manual rows for them instead.
         services.AddSingleton<ISnowSource, NwsSnowSource>();
         services.AddSingleton<ISnowSource, WeatherUndergroundSnowSource>();
         services.AddSingleton<ISnowSource, WeatherApiSnowSource>();
+        AddStepSnow<MetNorwayProvider>(services);
+        AddStepSnow<PirateWeatherProvider>(services);
+        AddStepSnow<VisualCrossingProvider>(services);
+        AddStepSnow<TomorrowIoProvider>(services);
         foreach (var (column, model) in OpenMeteoModels)
         {
             AddOpenMeteoSnow(services, column, model, forecastModels);
@@ -108,6 +118,19 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    private static void AddStepProvider<TProvider>(IServiceCollection services)
+        where TProvider : class, IStepProvider
+    {
+        services.AddSingleton<TProvider>();
+        services.AddSingleton<IForecastSource>(provider =>
+            new StepTemperatureSource(provider.GetRequiredService<TProvider>(), provider.GetRequiredService<TimeProvider>()));
+    }
+
+    private static void AddStepSnow<TProvider>(IServiceCollection services)
+        where TProvider : class, IStepProvider =>
+        services.AddSingleton<ISnowSource>(provider =>
+            new StepSnowSource(provider.GetRequiredService<TProvider>(), provider.GetRequiredService<TimeProvider>()));
 
     private const string WeatherNextModel = "google_weathernext2_ensemble_mean";
 

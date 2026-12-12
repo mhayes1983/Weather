@@ -224,7 +224,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <h2>Android app</h2>
             <p>
                 The app works like this site, using your own keys. Setup asks for a ZIP code, then optional Weather Underground,
-                Ambient Weather, WeatherAPI.com and AirNow keys, and which stations to include. You can add keys for more than one Ambient
+                Ambient Weather, WeatherAPI.com and AirNow keys, keys for more forecasts (MET Norway, Pirate Weather, Visual Crossing
+                and Tomorrow.io), and which stations to include. You can add keys for more than one Ambient
                 Weather account, then <strong>Find my stations</strong> lists every station on them to name, give a ZIP code, show or
                 hide, and choose as the home station. Anything you skip uses Open-Meteo instead. To change
                 them later, open <strong>Data &amp; keys</strong> in Settings.
@@ -233,8 +234,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <h2>Data sources</h2>
             <ul>
                 <li>Station readings: Ambient Weather and <a href="https://www.wunderground.com/">Weather Underground</a>, with modelled estimates from <a href="https://open-meteo.com/">Open-Meteo</a></li>
-                <li>Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, ECMWF AIFS, GFS, NBM, HRRR, GEM, HRDPS, ICON, UKMO, JMA, Météo-France, CMA and WeatherNext models, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://www.weather.gov/">National Weather Service</a>, Weather Underground and <a href="https://www.newscentermaine.com/">NewsCenter Maine</a></li>
-                <li>Snow forecasts: <a href="https://www.weather.gov/">National Weather Service</a>, Weather Underground, <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a> and Open-Meteo</li>
+                <li>Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (ECMWF, ECMWF AIFS, GFS, NBM, HRRR, GEM, HRDPS, ICON, UKMO, JMA, Météo-France, CMA and WeatherNext models, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://www.weather.gov/">National Weather Service</a>, Weather Underground, <a href="https://www.met.no/en">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://pirateweather.net/">Pirate Weather</a>, <a href="https://www.visualcrossing.com/">Visual Crossing Weather</a>, <a href="https://www.tomorrow.io/">Tomorrow.io</a> and <a href="https://www.newscentermaine.com/">NewsCenter Maine</a></li>
+                <li>Snow forecasts: <a href="https://www.weather.gov/">National Weather Service</a>, Weather Underground, <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a>, Pirate Weather, Visual Crossing, Tomorrow.io and Open-Meteo, with rain from MET Norway</li>
                 <li>Snow reports: National Weather Service Local Storm Reports, from the <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a></li>
                 <li>Alerts, radar and the weather map: <a href="https://www.weather.gov/">National Weather Service</a> and NOAA, including <a href="https://nowcoast.noaa.gov/">nowCOAST</a> satellite and lightning</li>
                 <li>Averages, records and climate station measurements: <a href="https://www.rcc-acis.org/">ACIS</a></li>

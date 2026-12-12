@@ -23,6 +23,10 @@ export interface SetupState {
     hasAmbientWeather: boolean;
     hasWeatherApi: boolean;
     hasAirNow: boolean;
+    hasMetNorway: boolean;
+    hasPirateWeather: boolean;
+    hasVisualCrossing: boolean;
+    hasTomorrowIo: boolean;
     stations: SetupStation[];
     // The version shown in the Android app, such as 1.3.
     appVersion: string;
@@ -44,6 +48,10 @@ export interface SetupRequest {
     weatherUndergroundKey: string | null;
     weatherApiKey: string | null;
     airNowKey: string | null;
+    metNorwayUserAgent: string | null;
+    pirateWeatherKey: string | null;
+    visualCrossingKey: string | null;
+    tomorrowIoKey: string | null;
     stationIds: string[];
     ambientAccounts: SetupAmbientKeys[];
     ambientStations: AmbientStationSetting[];
@@ -92,6 +100,13 @@ export function checkWeatherApi(apiKey: string) {
 
 export function checkAirNow(apiKey: string) {
     return window.HybridWebView.InvokeDotNet('CheckAirNow', [apiKey]) as Promise<KeyCheckResult>;
+}
+
+export type ForecastService = 'MetNorway' | 'PirateWeather' | 'VisualCrossing' | 'TomorrowIo';
+
+/** MET Norway checks the app name and contact typed; the others check a key. */
+export function checkForecastService(service: ForecastService, value: string) {
+    return window.HybridWebView.InvokeDotNet(`Check${service}`, [value]) as Promise<KeyCheckResult>;
 }
 
 export async function saveSetup(request: SetupRequest) {

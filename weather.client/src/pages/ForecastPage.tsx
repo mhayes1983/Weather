@@ -156,7 +156,10 @@ function ForecastPage({ hidden, unit, station, savedStations, stationNames }: Fo
                 </>}
 
             <footer className="attribution">
-                Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+                Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+                Also <a href="https://www.met.no/en">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),{' '}
+                <a href="https://pirateweather.net/">Pirate Weather</a>, weather data provided by <a href="https://www.visualcrossing.com/">Visual Crossing Weather</a>,
+                and <a href="https://www.tomorrow.io/">Tomorrow.io</a> when their columns are shown.
             </footer>
         </main>
     );

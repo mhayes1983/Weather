@@ -22,6 +22,11 @@ services:
       # Weather__WeatherApi__ApiKey: "YOUR_WEATHERAPI_KEY"
       # Optional: AirNow's measured air quality and forecast on the Station page. Without it, the card uses Open-Meteo's model.
       # Weather__AirNow__ApiKey: "YOUR_AIRNOW_KEY"
+      # Optional: more forecast columns. MET Norway needs an app name and a contact instead of a key.
+      # Weather__MetNorway__UserAgent: "WeatherTable/1.0 you@example.com"
+      # Weather__PirateWeather__ApiKey: "YOUR_PIRATEWEATHER_KEY"
+      # Weather__VisualCrossing__ApiKey: "YOUR_VISUALCROSSING_KEY"
+      # Weather__TomorrowIo__ApiKey: "YOUR_TOMORROWIO_KEY"
       # The dropdown's stations are in appsettings.json. These lines replace entries
       # by position without a rebuild. Weather Underground station IDs are case sensitive.
       # Weather__Stations__0__Id: "KMELISBO29"

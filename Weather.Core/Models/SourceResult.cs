@@ -16,8 +16,8 @@ public sealed record SourceResult(
     public static SourceResult Ok(IReadOnlyList<DailyTemperatures> days, DateTimeOffset fetchedAt) =>
         new(SourceStatus.Ok, days, fetchedAt, null);
 
-    public static SourceResult NeedsKey() =>
-        new(SourceStatus.NeedsKey, [], null, "Needs key");
+    public static SourceResult NeedsKey(string message = "Needs key") =>
+        new(SourceStatus.NeedsKey, [], null, message);
 
     public static SourceResult Error(string message) =>
         new(SourceStatus.Error, [], null, message);

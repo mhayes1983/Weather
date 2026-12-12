@@ -27,6 +27,21 @@ public sealed class WeatherOptions
     /// <summary>AirNow, for measured outdoor air quality. Without a key, Open-Meteo's model is used.</summary>
     public KeyedSourceOptions AirNow { get; set; } = new() { CacheMinutes = 60 };
 
+    /// <summary>
+    /// MET Norway's Locationforecast needs no key, but its terms ask every client to identify itself with a contact,
+    /// so it's off until <see cref="MetNorwayOptions.UserAgent"/> is set. Nothing is filled in for you.
+    /// </summary>
+    public MetNorwayOptions MetNorway { get; set; } = new();
+
+    /// <summary>Pirate Weather: 7 days of hours. The free plan allows 10,000 calls a month.</summary>
+    public KeyedSourceOptions PirateWeather { get; set; } = new() { CacheMinutes = 60 };
+
+    /// <summary>Visual Crossing works without a key (2 days of hours, then daily totals); a key gives 15 days of hours.</summary>
+    public KeyedSourceOptions VisualCrossing { get; set; } = new() { CacheMinutes = 60 };
+
+    /// <summary>Tomorrow.io: 5 days of hours. The free plan allows 25 calls an hour and 500 a day.</summary>
+    public KeyedSourceOptions TomorrowIo { get; set; } = new() { CacheMinutes = 60 };
+
     /// <summary>The towns the Snow Forecast page starts with, in column order.</summary>
     public List<SnowTownOptions> SnowTowns { get; set; } = [];
     public AmbientWeatherOptions AmbientWeather { get; set; } = new();
@@ -115,6 +130,13 @@ public sealed class AmbientStationOptions
     public string? Zip { get; set; }
     public bool Hidden { get; set; }
     public bool Home { get; set; }
+}
+
+public sealed class MetNorwayOptions
+{
+    /// <summary>An app name and a contact, such as "WeatherTable/1.0 you@example.com", as MET Norway's terms require.</summary>
+    public string? UserAgent { get; set; }
+    public int CacheMinutes { get; set; } = 60;
 }
 
 public sealed class KeyedSourceOptions
