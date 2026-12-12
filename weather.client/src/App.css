@@ -1355,15 +1355,97 @@ a.daily-row:focus-visible {
     gap: 8px;
 }
 
+.radar-mode-groups {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+
 .radar-modes {
     flex-wrap: wrap;
-    margin-top: 16px;
+    align-items: center;
+}
+
+.radar-mode-title {
+    min-width: 5.5em;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+@media (max-width: 720px) {
+    .radar-mode-title {
+        flex-basis: 100%;
+    }
 }
 
 .radar-modes button[aria-pressed='true'] {
     color: var(--bg);
     background: var(--text-strong);
     border-color: var(--text-strong);
+}
+
+.radar-map-frame {
+    position: relative;
+}
+
+/* Over the map, above Leaflet's panes and controls, without blocking it. */
+.radar-loading-status {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 1000;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.radar-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    color: var(--text-strong);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+    /* Quick loads finish before it appears, so switching doesn't flash. */
+    animation: radar-loading-in 0.2s ease-out 0.35s both;
+}
+
+.radar-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--text-strong);
+    border-radius: 50%;
+    animation: radar-spin 0.8s linear infinite;
+}
+
+@keyframes radar-loading-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes radar-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .radar-spinner {
+        animation: none;
+        border-color: var(--text-strong);
+        border-style: dotted;
+    }
 }
 
 .radar-map {

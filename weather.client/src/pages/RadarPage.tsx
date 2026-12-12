@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-    arcgisTileUrl, fetchRadarTimes, fetchTemperatureLegend, legendUrl, mapModes,
-    type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type TemperatureLegendStep,
+    arcgisImageTileUrl, arcgisTileUrl, fetchRadarTimes, fetchSwatches, fetchTemperatureLegend, hasActiveTropicalStorm, legendUrl,
+    mapModes, type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type Swatch, type TemperatureLegendStep,
 } from '../api/radar';
 import { imageVersion, keepLayer, mapLayerKey, selectFrames } from '../api/radarFrames';
 import {
@@ -39,6 +39,12 @@ function createLayer(mode: MapMode, time: string | undefined, version: number): 
         const layer = L.tileLayer('', { opacity: 0, attribution: mode.attribution, zIndex: 2 });
         layer.getTileUrl = coords =>
             arcgisTileUrl(mode.service, mode.layer, coords.x, coords.y, coords.z, version);
+        return layer;
+    }
+
+    if (mode.kind === 'arcgisImage') {
+        const layer = L.tileLayer('', { opacity: 0, attribution: mode.attribution, zIndex: 2 });
+        layer.getTileUrl = coords => arcgisImageTileUrl(mode, coords.x, coords.y, coords.z, version);
         return layer;
     }
 
@@ -121,7 +127,13 @@ function RadarPage({ unit }: RadarPageProps) {
     const [staticVersion, setStaticVersion] = useState(0);
     const [windFailed, setWindFailed] = useState(false);
     const [windIncomplete, setWindIncomplete] = useState(false);
+    // Whether the shown map is still fetching images (after a pan or zoom, say) or reports.
+    const [tilesLoading, setTilesLoading] = useState(false);
+    const [windLoading, setWindLoading] = useState(false);
     const windGroup = useRef<L.LayerGroup>(null);
+    // Modes offered only while active, such as hurricanes, once a check has found them.
+    const [activeModes, setActiveModes] = useState<MapModeId[]>([]);
+    const [tropicalChecked, setTropicalChecked] = useState(false);
 
     const mode = mapModes.find(candidate => candidate.id === modeId)!;
 
@@ -130,6 +142,48 @@ function RadarPage({ unit }: RadarPageProps) {
     const current = selected && frames.includes(selected) ? selected : newest;
     const key = mapLayerKey(mode.id, current, mode.animated ? undefined : staticVersion);
     const tilesFailed = failedTiles.some(failed => failed.key === shown || failed.key === overlayKey(mode));
+    // Until the chosen map's images have loaded, the previous one stays up, so this says so.
+    const loading = mode.kind === 'stations' ? windLoading : shown !== key || tilesLoading;
+
+    // Hurricanes are offered only while NHC has a cone: one small call when the page opens,
+    // then again on the mode's refresh interval while the page is visible, so a storm that
+    // forms or ends while it's open is noticed.
+    useEffect(() => {
+        const controller = new AbortController();
+        const interval = mapModes.find(candidate => candidate.id === 'tropical')!.refreshMs;
+        let checkedAt = 0;
+
+        function check() {
+            if (document.hidden || Date.now() - checkedAt < interval - 1000) {
+                return;
+            }
+
+            checkedAt = Date.now();
+            hasActiveTropicalStorm(controller.signal)
+                .then(active => {
+                    setActiveModes(active ? ['tropical'] : []);
+                    setTropicalChecked(true);
+                })
+                .catch(() => {
+                    // A failed check changes nothing: the mode stays as the last check left it.
+                });
+        }
+
+        check();
+        const timer = window.setInterval(check, interval);
+        document.addEventListener('visibilitychange', check);
+
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', check);
+        };
+    }, []);
+
+    // The open mode stays offered even once it's no longer active, so its button doesn't vanish.
+    const offered = mapModes.filter(candidate =>
+        !candidate.onlyWhenActive || activeModes.includes(candidate.id) || candidate.id === modeId);
+    const inactive = Boolean(mode.onlyWhenActive) && tropicalChecked && !activeModes.includes(mode.id);
 
     useEffect(() => {
         const loadedLayers = layers.current;
@@ -292,6 +346,7 @@ function RadarPage({ unit }: RadarPageProps) {
             const area = view.pad(0.5);
             const request = { layer, area };
             pending = request;
+            setWindLoading(true);
             const edges = { west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth() };
             fetchWindReports(layer, edges, controller.signal)
                 .then(({ reports, complete }) => {
@@ -300,6 +355,7 @@ function RadarPage({ unit }: RadarPageProps) {
                     }
 
                     pending = undefined;
+                    setWindLoading(false);
                     loaded = { layer, area, reports };
                     setWindFailed(false);
                     setWindIncomplete(!complete);
@@ -308,6 +364,7 @@ function RadarPage({ unit }: RadarPageProps) {
                 .catch(() => {
                     if (pending === request) {
                         pending = undefined;
+                        setWindLoading(false);
                     }
                     if (!controller.signal.aborted) {
                         setWindFailed(true);
@@ -402,6 +459,13 @@ function RadarPage({ unit }: RadarPageProps) {
             setShown(key);
         }
 
+        // Pans and zooms load more tiles into the layer already shown.
+        const startLoading = () => setTilesLoading(true);
+        const stopLoading = () => setTilesLoading(false);
+        target.on('loading', startLoading);
+        target.on('load', stopLoading);
+        setTilesLoading(target.isLoading());
+
         if (target.isLoading()) {
             target.once('load', reveal);
         } else {
@@ -410,6 +474,8 @@ function RadarPage({ unit }: RadarPageProps) {
 
         return () => {
             target.off('load', reveal);
+            target.off('loading', startLoading);
+            target.off('load', stopLoading);
         };
     }, [mode, key, current, frames, playing, staticVersion]);
 
@@ -474,15 +540,20 @@ function RadarPage({ unit }: RadarPageProps) {
                 <p className="location">{mode.label} · {timeLabel()}</p>
             </header>
 
-            <div className="radar-buttons radar-modes" role="group" aria-label="Map type">
-                {mapModes.map(candidate =>
-                    <button
-                        key={candidate.id}
-                        type="button"
-                        aria-pressed={candidate.id === modeId}
-                        onClick={() => handleMode(candidate.id)}>
-                        {candidate.label}
-                    </button>
+            <div className="radar-mode-groups">
+                {([['now', 'Now'], ['outlook', 'Outlooks']] as const).map(([group, title]) =>
+                    <div key={group} className="radar-buttons radar-modes" role="group" aria-label={`${title} maps`}>
+                        <span className="radar-mode-title" aria-hidden="true">{title}</span>
+                        {offered.filter(candidate => candidate.group === group).map(candidate =>
+                            <button
+                                key={candidate.id}
+                                type="button"
+                                aria-pressed={candidate.id === modeId}
+                                onClick={() => handleMode(candidate.id)}>
+                                {candidate.label}
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -509,12 +580,23 @@ function RadarPage({ unit }: RadarPageProps) {
                         : 'The loop is unavailable, so only the latest image is shown.'}
                 </p>}
             {tilesFailed && <p className="error" role="alert">Some map images couldn't be loaded.</p>}
+            {inactive &&
+                <p role="status">There's no active tropical storm or hurricane now, so this map is empty.</p>}
             {windFailed && mode.kind === 'stations' &&
                 <p className="error" role="alert">Wind reports couldn't be loaded, so the map may be empty or out of date.</p>}
             {windIncomplete && !windFailed && mode.kind === 'stations' &&
                 <p className="error" role="status">There are too many stations around this view to show them all, so some are missing. Zoom in to see every station.</p>}
 
-            <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
+            <div className="radar-map-frame">
+                <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
+                <div className="radar-loading-status" role="status">
+                    {loading &&
+                        <span className="radar-loading">
+                            <span className="radar-spinner" aria-hidden="true" />
+                            Loading {mode.label.toLowerCase()}…
+                        </span>}
+                </div>
+            </div>
 
             {frames.length > 1 && current &&
                 <label className="radar-slider">
@@ -552,6 +634,10 @@ function Legend({ mode, unit }: { mode: MapMode; unit: Unit }) {
 
     if (mode.legendKey) {
         return <KeyedLegend mode={mode} entries={mode.legendKey} />;
+    }
+
+    if (mode.swatches) {
+        return <SwatchLegend mode={mode} />;
     }
 
     if (mode.scale) {
@@ -617,6 +703,48 @@ function KeyedLegend({ mode, entries }: { mode: MapMode; entries: LegendKeyEntry
                     : 'Point at or tap a colour to see what it means.'}
             </p>
         </div>
+    );
+}
+
+// The service's own legend swatches, labelled. A failed load only drops the key: the
+// note still says what the map shows.
+function SwatchLegend({ mode }: { mode: MapMode }) {
+    const [swatches, setSwatches] = useState<Swatch[]>();
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchSwatches(mode, controller.signal)
+            .then(setSwatches)
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setFailed(true);
+                }
+            });
+
+        return () => controller.abort();
+    }, [mode]);
+
+    if (failed) {
+        return <p className="error">The {mode.label.toLowerCase()} key couldn't be loaded.</p>;
+    }
+
+    if (!swatches) {
+        return null;
+    }
+
+    return (
+        <figure className="wind-legend" aria-label={`${mode.label} key`}>
+            <figcaption>{mode.swatches!.caption}</figcaption>
+            <ul>
+                {swatches.map(swatch =>
+                    <li key={swatch.label}>
+                        <img className="wind-legend-swatch" src={swatch.image} alt="" />
+                        {swatch.label}
+                    </li>
+                )}
+            </ul>
+        </figure>
     );
 }
 

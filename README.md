@@ -11,7 +11,7 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Rain or snow starting or easing in the next hour, and outdoor air quality from AirNow or Open-Meteo's model
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
-- Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
+- Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, lightning with warnings or snow depth, or outlooks for 3-day precipitation, winter storm impacts, severe storms, hurricanes (while one is active) and smoke
 - Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column, and how Open-Meteo's models did at the station over the last week
 - Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest official NWS climate site, or else the nearest climate station
 - Storm Forecast: each source's snow, rain, strongest gust and snow depth for one storm's dates across several towns, with averages, timing, reports, alerts and an outage risk guide
@@ -141,6 +141,15 @@ The Maps page shows one map type at a time over an OpenStreetMap map, with Maine
 - **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust.
 - **Clouds:** GOES infrared satellite from NOAA nowCOAST.
 - **Lightning & warnings:** strike density from nowCOAST, under the current NWS warnings.
+- **Snow depth:** the NOHRSC snow analysis, updated about daily.
+
+Outlooks, each with a key read from the service's own legend:
+
+- **Rain & snow, 3 days:** the WPC quantitative precipitation forecast for days 1 to 3, as water.
+- **Winter storms:** the WPC Winter Storm Severity Index for days 1 to 3. NDFD snowfall, which was planned, isn't published as a map service, so this takes its place.
+- **Severe storms:** the SPC day 1 categorical convective outlook.
+- **Hurricanes:** NHC forecast cones, tracks, points and watches and warnings. The button appears only when one identify call finds an active cone.
+- **Smoke:** NOAA's near-surface smoke forecast for the current hour.
 
 The browser loads these images, and the wind reports, directly from NOAA and OpenStreetMap, so the page needs no key and no server code.
 
@@ -349,10 +358,6 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 ### From data already fetched
 
 - A measured sky from a station's solar sensor. Tried in version 2 and removed: the home station's sensor never read more than about half of a clear sky, even at midday in December, so a fixed clear-sky threshold called sunny days Cloudy. It would need calibrating to each sensor (M)
-
-### Free APIs
-
-- More map layers: NOHRSC snow depth, NDFD snowfall, WPC rainfall, SPC outlooks, NHC storm cones, HRRR smoke (S each)
 
 ### Android app
 

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arcgisTileUrl, mapModes, precipTypeKey, readLayerTimes, readTemperatureLegend } from '../src/api/radar.ts';
+import {
+    arcgisImageTileUrl, arcgisTileUrl, mapModes, precipTypeKey, readLayerTimes, readSwatches, readTemperatureLegend, tropicalLayers,
+} from '../src/api/radar.ts';
 
 const capabilities = `<?xml version="1.0"?>
 <WMS_Capabilities version="1.3.0">
@@ -98,7 +100,7 @@ test('gives every mode a unique id and one kind of legend', () => {
     assert.equal(new Set(mapModes.map(mode => mode.id)).size, mapModes.length);
 
     for (const mode of mapModes) {
-        const legends = [Boolean(mode.legend), Boolean(mode.legendKey), Boolean(mode.scale)].filter(Boolean);
+        const legends = [Boolean(mode.legend), Boolean(mode.legendKey), Boolean(mode.scale), Boolean(mode.swatches)].filter(Boolean);
         assert.ok(legends.length <= 1, `${mode.id} has ${legends.length} legends`);
     }
 });
@@ -114,10 +116,10 @@ test('explains the clouds scale and links the warning colours', () => {
     assert.match(lightning.noteLink?.href ?? '', /^https:\/\/www\.weather\.gov\//);
 });
 
-test('animates every mode except temperature and wind, which say what they show', () => {
+test('animates the observed scans, and every other mode says what it shows', () => {
     const still = mapModes.filter(mode => !mode.animated);
 
-    assert.deepEqual(still.map(mode => mode.id), ['temperature', 'wind']);
+    assert.deepEqual(mapModes.filter(mode => mode.animated).map(mode => mode.id), ['radar', 'precipType', 'clouds', 'lightning']);
     for (const mode of still) {
         assert.ok(mode.latestLabel, `${mode.id} has no heading label`);
     }
@@ -134,4 +136,68 @@ test('draws wind from station reports with its own key', () => {
 
 test('gives only temperature the temperature scale', () => {
     assert.deepEqual(mapModes.filter(mode => mode.legend === 'temperature').map(mode => mode.id), ['temperature']);
+});
+
+test('groups every mode as now or an outlook, and offers hurricanes only while active', () => {
+    assert.deepEqual(mapModes.filter(mode => mode.group === 'outlook').map(mode => mode.id), ['rainfall', 'winter', 'severe', 'tropical', 'smoke']);
+    assert.deepEqual(mapModes.filter(mode => mode.onlyWhenActive).map(mode => mode.id), ['tropical']);
+    for (const mode of mapModes.filter(candidate => candidate.kind.startsWith('arcgis') && candidate.id !== 'temperature')) {
+        assert.ok(mode.swatches, `${mode.id} has no key`);
+    }
+});
+
+test('finds each NHC storm slot\'s cone, track, points and warnings', () => {
+    const { cones, drawn } = tropicalLayers();
+
+    assert.equal(cones.length, 15);
+    assert.deepEqual([cones[0], cones[5], cones.at(-1)], [8, 138, 372]);
+    assert.deepEqual(drawn.slice(0, 4), [9, 8, 7, 6]);
+    assert.ok(drawn.includes(373));
+});
+
+test('asks an image service for the hour its version starts, with its rendering', () => {
+    const smoke = mapModes.find(mode => mode.id === 'smoke')!;
+    const hour = Date.UTC(2026, 11, 12, 15);
+    const url = new URL(arcgisImageTileUrl(smoke, 4, 5, 4, hour / smoke.refreshMs));
+
+    assert.match(url.pathname, /\/ImageServer\/exportImage$/);
+    assert.equal(url.searchParams.get('time'), String(hour));
+    assert.equal(JSON.parse(url.searchParams.get('renderingRule')!).rasterFunction, 'smoke_don_0921');
+    assert.equal(url.searchParams.get('bbox'), new URL(arcgisTileUrl(smoke.service, '', 4, 5, 4, 0)).searchParams.get('bbox'));
+});
+
+test('keys every class the rainfall and snow depth maps draw', () => {
+    // The live legends' labels on 2026-12-12, highest first for rainfall.
+    const live: Record<string, string[]> = {
+        rainfall: ['20.00 (inches)', '15.00', '10.00', '7.00', '5.00', '4.00', '3.00', '2.50', '2.00', '1.75', '1.50', '1.25', '1.00', '0.75', '0.50', '0.25', '0.10', '0.01', '0'],
+        snowDepth: ['0 - 0.39', '0.39 - 2.0', '2.0 - 3.9', '3.9 - 9.8', '9.8 - 20', '20 - 39', '39 - 59', '59 - 98', '98 - 197', '197 - 295', '295 - 394', '394 - 787'],
+    };
+
+    for (const [id, labels] of Object.entries(live)) {
+        const mode = mapModes.find(candidate => candidate.id === id)!;
+        const legend = { layers: [{ layerId: mode.swatches!.layer, legend: labels.map(label => ({ label, imageData: label, contentType: 'image/png' })) }] };
+        const shown = new Set(readSwatches(legend, mode.swatches!).map(swatch => swatch.image));
+        const drawn = labels.filter(label => label !== '0');
+
+        assert.equal(mode.swatches!.pick!.length, drawn.length, id);
+        for (const label of drawn) {
+            assert.ok(shown.has(`data:image/png;base64,${label}`), `${id} has no key for ${label}`);
+        }
+    }
+});
+
+test('picks and renames legend swatches, or shows them all if none match', () => {
+    const legend = {
+        layers: [{
+            layerId: 9,
+            legend: ['20.00 (inches)', '1.00', '0.10', '0'].map(label => ({ label, imageData: 'AA', contentType: 'image/png' })),
+        }],
+    };
+
+    assert.deepEqual(
+        readSwatches(legend, { layer: 9, caption: '', pick: [['0.10', '0.1'], ['1.00', '1'], ['20.00', '20+']] }).map(swatch => swatch.label),
+        ['0.1', '1', '20+']);
+    assert.equal(readSwatches(legend, { layer: 9, caption: '', pick: [['renamed', 'x']] }).length, 4);
+    assert.deepEqual(readSwatches(legend, { layer: 1, caption: '' }), []);
+    assert.equal(readSwatches(legend, { layer: 9, caption: '' })[1].image, 'data:image/png;base64,AA');
 });

@@ -109,7 +109,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <h2>Maps</h2>
             <p>
                 The <RouteLink route="/radar" onNavigate={onNavigate}>Maps</RouteLink> page shows a US weather map you can drag
-                and zoom. The buttons above the map switch between one map type at a time:
+                and zoom. The buttons above the map switch between one map type at a time, grouped into what's happening now and
+                outlooks:
             </p>
             <ul>
                 <li><strong>Radar</strong>: precipitation intensity. Snow can look weaker than it is.</li>
@@ -118,10 +119,20 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li><strong>Wind</strong>: the latest wind measured at weather stations, so it shows only where there's a station, and zooming in shows more of them. Each arrow points the way the wind is blowing and is coloured by its sustained speed, with the speed in mph beside it and any gust after G, such as 14 G22. A dot with no number is calm. Point at or tap a station for its name, direction and the time of its reading. Zoomed in to show every station, you can also reach them with the Tab key. Zoomed far out on a large screen there can be too many stations to load, and the page says so. It doesn't animate.</li>
                 <li><strong>Clouds</strong>: infrared satellite images, which work day and night.</li>
                 <li><strong>Lightning &amp; warnings</strong>: lightning strikes in each 15 minutes, over current NWS warnings, watches and advisories.</li>
+                <li><strong>Snow depth</strong>: snow on the ground, from the National Operational Hydrologic Remote Sensing Center's daily analysis.</li>
+                <li><strong>Rain &amp; snow, 3 days</strong>: the Weather Prediction Center's forecast of total precipitation over the next 3 days, as water, so snow shows as the water it melts to, not its depth.</li>
+                <li><strong>Winter storms</strong>: the Winter Storm Severity Index, which rates how disruptive snow and ice are expected to be over the next 3 days, allowing for what each area is used to.</li>
+                <li><strong>Severe storms</strong>: the Storm Prediction Center's outlook for severe thunderstorms today, from marginal to high risk.</li>
+                <li><strong>Hurricanes</strong>: the National Hurricane Center's forecast cones, tracks and coastal watches and warnings. It's offered only while a tropical storm or hurricane is active.</li>
+                <li><strong>Smoke</strong>: NOAA's model forecast of wildfire smoke near the ground for this hour.</li>
             </ul>
             <p>
+                Radar, precip type, wind, clouds and lightning are measured or scanned. Temperature is a forecast for the next few
+                hours and snow depth an analysis, and everything under Outlooks is a forecast.
+            </p>
+            <p>
                 Use the area buttons to jump to a region, <strong>Play</strong> to animate recent images, or the slider to pick a
-                time. The map always starts on Radar.
+                time. The map always starts on Radar. While a map is still loading, the one before stays up and a Loading badge shows over it.
             </p>
 
             <h2>Temperature Forecast</h2>
