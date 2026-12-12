@@ -1,0 +1,80 @@
+using Weather.Core.Phone;
+
+namespace Weather.Core.Tests;
+
+public class SettingsBackupTests
+{
+    private const string A = "amb-aaaaaaaaaaaa";
+    private const string B = "amb-bbbbbbbbbbbb";
+    private const string C = "amb-cccccccccccc";
+
+    private static SettingsBackup Valid() => new(
+        SettingsBackups.AppName,
+        SettingsBackups.CurrentVersion,
+        DateTimeOffset.UnixEpoch,
+        new Dictionary<string, string?> { ["theme"] = "dark" },
+        new BackupSetup("04086", ["home"], ["KMEBRUNS12"], [new AmbientStationSetting(A, "Barn", "04011", false, true)]),
+        new BackupPhone(true, false, true, "07:00"));
+
+    [Fact]
+    public void AcceptsAWellFormedFile() => Assert.Null(SettingsBackups.Problem(Valid()));
+
+    [Fact]
+    public void RejectsAnotherApp() =>
+        Assert.Equal("That isn't a Personal Weather settings file.", SettingsBackups.Problem(Valid() with { App = "other" }));
+
+    [Fact]
+    public void RejectsANewerVersion() =>
+        Assert.StartsWith("That settings file is from a newer version", SettingsBackups.Problem(Valid() with { Version = 2 }));
+
+    public static TheoryData<string, Func<SettingsBackup, SettingsBackup>> Damaged => new()
+    {
+        { "bad ZIP", backup => backup with { Setup = backup.Setup! with { Zip = "4086" } } },
+        { "bad station ID", backup => backup with { Setup = backup.Setup! with { AddedStationIds = ["no spaces allowed"] } } },
+        { "bad device ID", backup => backup with { Setup = backup.Setup! with { AmbientStations = [new("12:34:56", null, null, false, false)] } } },
+        { "bad device ZIP", backup => backup with { Setup = backup.Setup! with { AmbientStations = [new(A, null, "ME", false, false)] } } },
+        { "too many stations", backup => backup with { Setup = backup.Setup! with { AddedStationIds = [.. Enumerable.Repeat("KMEBRUNS12", 201)] } } },
+        { "bad time", backup => backup with { Phone = backup.Phone! with { MorningTime = "7am" } } },
+        // The client refuses these, so the phone must too, or setup would be imported and the rest not.
+        { "null browser value", backup => backup with { Browser = new() { ["theme"] = null } } },
+        { "long browser value", backup => backup with { Browser = new() { ["savedStations"] = new string('x', SettingsBackups.MaxValueLength + 1) } } },
+    };
+
+    [Theory]
+    [MemberData(nameof(Damaged))]
+    public void RejectsADamagedFile(string why, Func<SettingsBackup, SettingsBackup> damage)
+    {
+        Assert.Equal("That settings file couldn't be read.", SettingsBackups.Problem(damage(Valid())));
+        Assert.NotEmpty(why);
+    }
+
+    [Fact]
+    public void AnotherAccountsFileKeepsThisPhonesStations()
+    {
+        List<AmbientStationSetting> mine = [new(A, "Home", null, false, true), new(B, "Shed", "04011", true, false)];
+
+        var merged = SettingsBackups.MergeAmbient(mine, [new(C, "Their home", "04101", false, true)]);
+
+        Assert.Equal(
+            [new(A, "Home", null, false, true), new(B, "Shed", "04011", true, false), new(C, "Their home", "04101", false, false)],
+            merged);
+    }
+
+    [Fact]
+    public void TheFileWinsForADeviceBothName()
+    {
+        List<AmbientStationSetting> mine = [new(A, "Home", null, false, true), new(B, "Shed", null, false, false)];
+
+        var merged = SettingsBackups.MergeAmbient(mine, [new(B, "Workshop", "04011", false, true)]);
+
+        Assert.Equal([new(A, "Home", null, false, false), new(B, "Workshop", "04011", false, true)], merged);
+    }
+
+    [Fact]
+    public void ThePhoneWithoutAHomeTakesTheFiles()
+    {
+        var merged = SettingsBackups.MergeAmbient(null, [new(A, " Barn ", " ", false, true), new(A, "Duplicate", null, false, false)]);
+
+        Assert.Equal([new AmbientStationSetting(A, "Barn", null, false, true)], merged);
+    }
+}

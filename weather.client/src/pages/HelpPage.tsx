@@ -254,7 +254,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 <strong>Use my location</strong> in setup fills in your ZIP code from your approximate location. In
                 the <strong>Phone</strong> section, <strong>Export settings</strong> saves your stations, names, layouts,
-                storm towns and settings to a file in Downloads, without keys, and <strong>Import settings</strong> reads one
+                storm towns and settings to a file in Downloads (Android 10 and later), without keys, and <strong>Import settings</strong> reads one
                 back, on this phone or another. On Android 12 and later, the Auto theme uses your wallpaper's colours.
             </p>
             <p>

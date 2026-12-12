@@ -6,18 +6,13 @@ namespace Weather.Mobile;
 /// <summary>Writes an exported settings file to the phone's Downloads folder, where the file picker can find it.</summary>
 internal static class SettingsFile
 {
-    /// <summary>Returns the name it was saved under. Before Android 10 it's offered to share instead.</summary>
+    /// <summary>
+    /// Returns the name it was saved under. Android 10 and later only: earlier versions need a storage permission
+    /// for Downloads, which the app doesn't ask for.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("android29.0")]
     public static async Task<string> SaveAsync(Context context, string name, string json)
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(29))
-        {
-            var path = Path.Combine(FileSystem.CacheDirectory, name);
-            await File.WriteAllTextAsync(path, json);
-            await MainThread.InvokeOnMainThreadAsync(() =>
-                Share.Default.RequestAsync(new ShareFileRequest("Personal Weather settings", new ShareFile(path, "application/json"))));
-            return name;
-        }
-
         // Downloads needs no storage permission from Android 10, and Android renames a clash with " (1)".
         using var values = new ContentValues();
         values.Put(MediaStore.IMediaColumns.DisplayName, name);

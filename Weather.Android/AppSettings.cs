@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
@@ -14,9 +15,6 @@ public sealed record AppSettings(
     List<string> AddedStationIds,
     List<string>? AmbientAccountIds = null,
     List<AmbientStationSetting>? AmbientStations = null);
-
-/// <summary>An Ambient Weather device's settings, by the ID Core gives it. Never its MAC address.</summary>
-public sealed record AmbientStationSetting(string DeviceId, string? Name, string? Zip, bool Hidden, bool Home);
 
 public sealed record SetupStation(string Id, string Name, bool Selected);
 
@@ -82,6 +80,7 @@ public sealed record PhoneSettings(
 [JsonSerializable(typeof(ImportResult))]
 [JsonSerializable(typeof(LocationResult))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(Dictionary<string, string?>))]
 internal sealed partial class AppJson : JsonSerializerContext;
 
 public sealed class SettingsStore

@@ -147,10 +147,17 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     /// </summary>
     public async Task<string> ExportSettings(string browserJson)
     {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(29))
+        {
+            return JsonSerializer.Serialize(new ExportResult(false, null, "Exporting settings needs Android 10 or later."), AppJson.Default.ExportResult);
+        }
+
         ExportResult result;
         try
         {
-            var browser = JsonSerializer.Deserialize(browserJson, AppJson.Default.DictionaryStringString) ?? [];
+            var browser = JsonSerializer.Deserialize(browserJson, AppJson.Default.DictionaryStringString) is { } values
+                ? values.ToDictionary(pair => pair.Key, pair => (string?)pair.Value)
+                : [];
             var settings = store.Load();
             var backup = new SettingsBackup(
                 SettingsBackups.AppName,
@@ -233,9 +240,15 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
         if (backup.Setup is { } imported && location is not null)
         {
-            // This phone's own Ambient Weather accounts stay, since their keys aren't in the file.
+            // This phone's own Ambient Weather accounts stay, since their keys aren't in the file, and so do its
+            // own station settings, joined with the file's.
             var current = store.Load();
-            store.Save(new AppSettings(location, imported.StationIds, imported.AddedStationIds, current?.AmbientAccountIds, imported.AmbientStations));
+            store.Save(new AppSettings(
+                location,
+                imported.StationIds,
+                imported.AddedStationIds,
+                current?.AmbientAccountIds,
+                SettingsBackups.MergeAmbient(current?.AmbientStations, imported.AmbientStations)));
             await host.LoadAsync();
         }
 
@@ -456,15 +469,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         var ambientAccounts = await SaveAmbientAccountsAsync(request.AmbientAccounts);
 
         var (defaults, added) = StationSelection.Split(request.StationIds, host.DefaultStations.Select(station => station.Id));
-        var ambientStations = request.AmbientStations
-            .Where(station => AmbientCatalog.IsDeviceId(station.DeviceId))
-            .DistinctBy(station => station.DeviceId, StringComparer.OrdinalIgnoreCase)
-            .Select(station => station with
-            {
-                Name = string.IsNullOrWhiteSpace(station.Name) ? null : station.Name.Trim(),
-                Zip = string.IsNullOrWhiteSpace(station.Zip) ? null : station.Zip.Trim(),
-            })
-            .ToList();
+        var ambientStations = SettingsBackups.Normalize(request.AmbientStations);
 
         store.Save(new AppSettings(location, defaults, added, ambientAccounts, ambientStations));
         await host.LoadAsync();
