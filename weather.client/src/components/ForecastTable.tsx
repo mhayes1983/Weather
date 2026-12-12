@@ -1,4 +1,4 @@
-import { sourceTitle } from '../sourceDescriptions';
+import { sourceTitle, statusBadge } from '../sourceDescriptions';
 import { useRef, useState, type PointerEvent } from 'react';
 import type { Anomaly, ForecastCell, ForecastColumn, ForecastRow } from '../api/forecast';
 import { consensus, consensusRange, consensusValue } from '../consensus';
@@ -156,7 +156,7 @@ function ForecastTable({ columns, rows, measures, unit, onMoveColumn }: Forecast
                                 {column.label}
                                 {column.message !== null &&
                                     <span className={`column-status status-${column.status.toLowerCase()}`}>
-                                        {column.status === 'NeedsKey' ? 'needs key' : 'error'}
+                                        {statusBadge(column.status, column.message)}
                                     </span>}
                             </th>
                         )}

@@ -8,8 +8,9 @@ namespace Weather.Core.Sources;
 /// <summary>
 /// Visual Crossing's Timeline API, which answers without a key: then it gives hours for 2 days and daily totals to
 /// 15, so its temperature column has about 2 days (its daily highs and lows run midnight to midnight and aren't used).
-/// A key gives hours for every day. Hourly amounts are read as the hour ending at their time, like its solar values;
-/// days without hours give their totals and strongest gust as one step.
+/// A key gives hours for every day. Each hour covers the hour starting at its time: every day's total is the sum of
+/// its hours labelled 00:00 to 23:00 (checked live on 2026-12-12). Days without hours give their totals and strongest
+/// gust as one step, from that midnight to the next, so they join the last hourly day with no gap.
 /// </summary>
 public sealed class VisualCrossingProvider(
     IHttpClientFactory httpClientFactory,
@@ -57,13 +58,10 @@ public sealed class VisualCrossingProvider(
                 foreach (var hour in hours.EnumerateArray())
                 {
                     var time = DateTimeOffset.FromUnixTimeSeconds(hour.GetProperty("datetimeEpoch").GetInt64());
-                    if (Number(hour, "temp") is { } temperature)
-                    {
-                        steps.Add(new ForecastStep(time, time.AddHours(1), temperature, temperature));
-                    }
-
+                    var temperature = Number(hour, "temp");
                     steps.Add(new ForecastStep(
-                        time.AddHours(-1), time, SnowInches: Number(hour, "snow"), WaterInches: Number(hour, "precip"), GustMph: Number(hour, "windgust")));
+                        time, time.AddHours(1), temperature, temperature,
+                        Number(hour, "snow"), Number(hour, "precip"), Number(hour, "windgust")));
                 }
 
                 continue;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sourceDescription, sourceTitle } from '../src/sourceDescriptions.ts';
+import { sourceDescription, sourceTitle, statusBadge } from '../src/sourceDescriptions.ts';
 
 test('every Open-Meteo model and source has a description', () => {
     for (const id of ['ecmwf', 'ecmwf-aifs', 'gfs', 'nbm', 'hrrr', 'gem', 'hrdps', 'icon', 'ukmo', 'jma', 'meteofrance', 'cma',
@@ -28,4 +28,12 @@ test('each description starts with the short name shown in the tables', () => {
     for (const [id, name] of Object.entries(names)) {
         assert.ok(sourceDescription(id)?.startsWith(name), id);
     }
+});
+
+test('a source that needs setup says so rather than asking for a key', () => {
+    assert.equal(statusBadge('NeedsKey', 'Needs setup'), 'needs setup');
+    assert.equal(statusBadge('NeedsKey', 'Needs key'), 'needs key');
+    assert.equal(statusBadge('NeedsKey', null), 'needs key');
+    assert.equal(statusBadge('NeedsKey', 'Something odd'), 'needs key');
+    assert.equal(statusBadge('Error', 'Timed out'), 'error');
 });

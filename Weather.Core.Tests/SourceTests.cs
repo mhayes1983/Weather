@@ -230,6 +230,24 @@ public class SourceTests
     }
 
     [Fact]
+    public void MetNorwaySkipsPointsInsideAStepAlreadyRead()
+    {
+        // If hourly spacing ever carried 6-hour blocks, each block would overlap the next and count its rain again.
+        static string Point(int hour, string forecast) =>
+            "{\"time\":\"2026-10-30T" + hour.ToString("00", CultureInfo.InvariantCulture) + ":00:00Z\",\"data\":{\"instant\":{\"details\":{\"air_temperature\":5}}," + forecast + "}}";
+        const string Block = "\"next_6_hours\":{\"details\":{\"air_temperature_min\":1,\"air_temperature_max\":9,\"precipitation_amount\":6}}";
+        var json = "{\"properties\":{\"timeseries\":["
+            + string.Join(',', Point(0, "\"next_1_hours\":{\"details\":{\"precipitation_amount\":1}}"), Point(1, Block), Point(2, Block), Point(7, Block))
+            + "]}}";
+
+        var steps = MetNorwayProvider.Read(json);
+
+        var midnight = new DateTimeOffset(2026, 10, 30, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal([midnight, midnight.AddHours(1), midnight.AddHours(7)], steps.Select(step => step.Start));
+        Assert.All(steps.Zip(steps.Skip(1)), pair => Assert.True(pair.First.End <= pair.Second.Start));
+    }
+
+    [Fact]
     public async Task MetNorwayNeedsItsUserAgentSet()
     {
         var http = StubHttp.Json(_ => throw new InvalidOperationException("No request expected."));
@@ -241,6 +259,31 @@ public class SourceTests
         Assert.Equal((SourceStatus.NeedsKey, "Needs setup"), (temperatures.Status, temperatures.Message));
         Assert.Equal(SourceStatus.NeedsKey, snow.Status);
         Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task AFailingStepProviderFailsBothSourcesAndIsNotCached()
+    {
+        // Sources throw on failure so the table services can show an error or last good data.
+        var calls = 0;
+        var http = new StubHttp(_ => ++calls <= 2
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            : new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"hourly\":{\"data\":[{\"time\":" + EveningUtc.ToUnixTimeSeconds() + ",\"temperature\":40,\"precipIntensity\":0.1}]}}"),
+            });
+        var provider = new PirateWeatherProvider(http, new WeatherCache(), TestData.Options(o => o.PirateWeather.ApiKey = "pirate-key"));
+        var column = new StepTemperatureSource(provider, Time);
+        var storm = new StepSnowSource(provider, Time);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => column.GetDailyTemperaturesAsync(TestData.Topsham, default));
+        await Assert.ThrowsAnyAsync<Exception>(() => storm.GetSnowAsync(TestData.Topsham, default));
+
+        // The failures weren't kept, so the next request calls again and both pages share its answer.
+        var snow = await storm.GetSnowAsync(TestData.Topsham, default);
+        await column.GetDailyTemperaturesAsync(TestData.Topsham, default);
+        Assert.Equal(0.1, snow.Liquid!.Single().HighInches, 6);
+        Assert.Equal(3, http.Requests.Count);
     }
 
     [Fact]
@@ -313,9 +356,10 @@ public class SourceTests
         var snow = await new StepSnowSource(provider, Time).GetSnowAsync(TestData.Topsham, default);
 
         var midnight = DateTimeOffset.FromUnixTimeSeconds(1793332800);
-        // A reading covers the hour from its time; amounts the hour ending at it.
-        Assert.Contains(new ForecastStep(midnight.AddHours(1), midnight.AddHours(2), 39, 39), steps);
-        Assert.Contains(new SnowPeriod(midnight, midnight.AddHours(1), 1, 1), snow.Periods);
+        // An hour covers the hour from its time, readings and amounts alike, as Visual Crossing's daily totals do.
+        Assert.Contains(new ForecastStep(midnight.AddHours(1), midnight.AddHours(2), 39, 39, 1, 0.2), steps);
+        Assert.Contains(new SnowPeriod(midnight.AddHours(1), midnight.AddHours(2), 1, 1), snow.Periods);
+        Assert.DoesNotContain(snow.Periods, period => period.Start < midnight);
         // A day without hours is one step, to the next day's midnight, with no temperature.
         Assert.Contains(new SnowPeriod(DateTimeOffset.FromUnixTimeSeconds(1793419200), DateTimeOffset.FromUnixTimeSeconds(1793505600), 3, 3), snow.Periods);
         Assert.Equal(41, snow.Gusts!.Max(gust => gust.Mph));
@@ -353,9 +397,10 @@ public class SourceTests
         var steps = await provider.GetStepsAsync(TestData.Topsham, default);
 
         var noon = new DateTimeOffset(2026, 10, 30, 12, 0, 0, TimeSpan.Zero);
-        Assert.Contains(new SnowPeriod(noon.AddHours(-1), noon, 0.8, 0.8), snow.Periods);
+        // Amounts cover the hour from their time, like the rate beside them.
+        Assert.Contains(new SnowPeriod(noon, noon.AddHours(1), 0.8, 0.8), snow.Periods);
         Assert.Equal(0.1, snow.Liquid!.First().HighInches, 6);
-        Assert.Contains(new ForecastStep(noon, noon.AddHours(1), 31.5, 31.5), steps);
+        Assert.Contains(new ForecastStep(noon, noon.AddHours(1), 31.5, 31.5, 0.8, 0.1, 22.4), steps);
         Assert.Contains("apikey=tmrw-key", http.Requests[0].RequestUri!.Query);
         Assert.Contains("timesteps=1h", http.Requests[0].RequestUri!.Query);
     }

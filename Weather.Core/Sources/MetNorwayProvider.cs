@@ -8,7 +8,9 @@ namespace Weather.Core.Sources;
 /// <summary>
 /// MET Norway's Locationforecast <c>complete</c>: hourly for about 3 days, then 6-hour steps to about 9 days. The
 /// 6-hour steps give their own minimum and maximum, which cover each of their hours, so the windows reach that far.
-/// It has precipitation but no snow amount or gusts, so it gives the Rain view only.
+/// It has precipitation but no snow amount or gusts, so it gives the Rain view only. Live, the hourly steps end
+/// exactly where the 6-hour ones begin (checked on 2026-12-12); a point inside a step already read is skipped, so
+/// a change in spacing can't count rain twice.
 /// </summary>
 public sealed class MetNorwayProvider(
     IHttpClientFactory httpClientFactory,
@@ -49,6 +51,11 @@ public sealed class MetNorwayProvider(
         foreach (var entry in document.RootElement.GetProperty("properties").GetProperty("timeseries").EnumerateArray())
         {
             var start = DateTimeOffset.Parse(entry.GetProperty("time").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+            if (steps.Count > 0 && start < steps[^1].End)
+            {
+                continue;
+            }
+
             var data = entry.GetProperty("data");
             if (data.TryGetProperty("next_1_hours", out var hour))
             {

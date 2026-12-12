@@ -1,4 +1,4 @@
-import { sourceTitle } from '../sourceDescriptions';
+import { sourceTitle, statusBadge } from '../sourceDescriptions';
 import type { SnowCell, SnowSourceRow, SnowTown, SnowTownReports } from '../api/snow';
 import { agreementLimits, averageSnow, sourceSpread, type SnowRange } from '../snowAverages';
 import { parseInches, type ManualRow, type ManualSnow, type ManualValue } from '../snowManual';
@@ -74,7 +74,7 @@ function SnowTable({ view, towns, sources, cells, reports, manualRows, manual, m
                                 {source.label}
                                 {source.status !== 'Ok' &&
                                     <span className={`column-status status-${source.status.toLowerCase()}`}>
-                                        {source.status === 'NeedsKey' ? 'needs key' : 'error'}
+                                        {statusBadge(source.status, source.message)}
                                     </span>}
                             </th>
                             {towns.map(town => {

@@ -37,6 +37,18 @@ export function sourceDescription(id: string): string | undefined {
 }
 
 /** Joins the description with any status text, such as an error or when the data was updated. */
+/**
+ * The badge beside a source that isn't Ok. A source that needs something says what, from its own message, so MET
+ * Norway, which needs an app name and contact rather than a key, says "needs setup".
+ */
+export function statusBadge(status: string, message: string | null | undefined): string {
+    if (status !== 'NeedsKey') {
+        return 'error';
+    }
+
+    return message && /^needs /i.test(message) ? message.toLowerCase() : 'needs key';
+}
+
 export function sourceTitle(id: string, ...details: (string | null | undefined)[]): string | undefined {
     const parts = [sourceDescription(id), ...details].filter((part): part is string => !!part);
     return parts.length ? parts.join('\n') : undefined;

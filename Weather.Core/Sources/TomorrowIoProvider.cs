@@ -6,8 +6,8 @@ using Weather.Core.Models;
 namespace Weather.Core.Sources;
 
 /// <summary>
-/// Tomorrow.io's forecast: 120 hours. Accumulations are read as the hour ending at their time, as its documentation
-/// says of rain. Snow is <c>snowAccumulation</c> (depth); water is rain plus the liquid equivalent of snow, sleet and
+/// Tomorrow.io's forecast: 120 hours. Each hour's amounts cover the hour starting at its time: live, they were
+/// non-zero exactly in the hours whose own rain rate was (checked on 2026-12-12), and they're per hour, not running. Snow is <c>snowAccumulation</c> (depth); water is rain plus the liquid equivalent of snow, sleet and
 /// ice, since rain alone would drop a snowstorm's water.
 /// </summary>
 public sealed class TomorrowIoProvider(
@@ -47,18 +47,16 @@ public sealed class TomorrowIoProvider(
         {
             var time = DateTimeOffset.Parse(hour.GetProperty("time").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
             var values = hour.GetProperty("values");
-            if (Number(values, "temperature") is { } temperature)
-            {
-                steps.Add(new ForecastStep(time, time.AddHours(1), temperature, temperature));
-            }
-
+            var temperature = Number(values, "temperature");
             var water = WaterFields.Select(field => Number(values, field)).Where(value => value is not null).ToList();
             steps.Add(new ForecastStep(
-                time.AddHours(-1),
                 time,
-                SnowInches: Number(values, "snowAccumulation"),
-                WaterInches: water.Count == 0 ? null : water.Sum(),
-                GustMph: Number(values, "windGust")));
+                time.AddHours(1),
+                temperature,
+                temperature,
+                Number(values, "snowAccumulation"),
+                water.Count == 0 ? null : water.Sum(),
+                Number(values, "windGust")));
         }
 
         return steps;
