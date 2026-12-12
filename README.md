@@ -6,7 +6,8 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 
 ## Features
 
-- Station page with current conditions, trends and 24-hour charts, refreshed every minute, with cards and charts you can reorder and collapse
+- Station page with current conditions, trends, wet bulb, estimated cloud base and degree days, and 24-hour charts with a 7-day view, refreshed every minute, with cards and charts you can reorder and collapse
+- A sky description measured by the station's solar sensor by day, or modelled by Open-Meteo
 - Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
@@ -188,6 +189,7 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `FreeSourceCacheMinutes` | 60 | How long to keep results from sources without a key |
 | `ErrorRetryMinutes` | 5 | How long to wait before retrying a failed source |
 | `AlertCacheMinutes` | 2 | How long to keep a station's alerts |
+| `WeekHistoryTimeoutSeconds` | 60 | How long to wait for a station's 7-day history, which for Ambient Weather is about 7 calls at one a second |
 | `WeatherUnderground:CacheMinutes` | 60 | How long to keep Weather Underground results |
 | `WeatherApi:ForecastDays` | 3 | Days WeatherAPI.com forecasts on its free plan |
 | `WeatherApi:CacheMinutes` | 60 | How long to keep WeatherAPI.com results |
@@ -284,7 +286,11 @@ Lists the stations for the dropdown: your home station, then any other Ambient W
 
 Returns a station's current readings and history. The `id` value is optional and defaults to your home station. All temperatures are in °F. It returns 404 for a badly formed station ID.
 
-`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds Open-Meteo's `conditions` and `icon` for the station's location, or null when they aren't available.
+`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds `conditions` and `icon` for the station's location, with `measured` true when the station's solar sensor gave them and false when they're Open-Meteo's model, or null when they aren't available. `derived` holds the wet bulb, estimated cloud base and degree days, or null when the station isn't reporting.
+
+`GET /api/station/history?id=KMESCARB113`
+
+Returns a station's last 7 days: 5-minute readings for Ambient Weather, hourly for Weather Underground and Open-Meteo. It's separate so the page's minute refresh stays small, and returns 404 for a badly formed station ID.
 
 `GET /api/snow/towns`
 
@@ -300,9 +306,6 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 
 ### From data already fetched
 
-- Derived readings: wet bulb, heating and growing degree days, estimated cloud base (S)
-- A measured sky for the home station, comparing solar radiation with the clear-sky maximum (M)
-- 7-day station history: Weather Underground's `hourly/7day` and `dailysummary/7day`, or seven paged Ambient Weather calls (M)
 - Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
 - Forecast accuracy for Open-Meteo models, using its Previous Runs API against the station's readings, with no database (L)
 

@@ -36,4 +36,15 @@ public interface IWeatherStation
     Task<StationReading> GetCurrentAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken);
+
+    /// <summary>False when the station's source can't give a week of history.</summary>
+    bool HasWeekHistory => false;
+
+    TimeSpan WeekHistoryCacheDuration => TimeSpan.FromMinutes(30);
+
+    int WeekHistoryMaxGapMinutes => HistoryMaxGapMinutes;
+
+    /// <summary>The last 7 days, oldest first. Only called when <see cref="HasWeekHistory"/> is true.</summary>
+    Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }

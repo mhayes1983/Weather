@@ -26,8 +26,18 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 the station has them. The Temperature card shows the highest and lowest readings over the same period as the
                 charts, with the time of each, and the pressure trend is the change over the last 3 hours: steady is under
                 0.02 inHg, and rapid is 0.06 inHg or more. Select a card's or chart's title to collapse or expand it, and drag its ⠿ handle (or focus it and
-                use the arrow keys) to move it. Your layout is saved in this browser and applies to every station. The description of the sky beside the temperature is modelled by Open-Meteo for
-                the station's area, so it can occasionally differ from what the station measures.
+                use the arrow keys) to move it. Your layout is saved in this browser and applies to every station. The description of the sky beside the temperature is marked
+                Measured or Modelled. By day, with the sun at least 10° up, a station with a solar sensor measures it: the light over the last 15 minutes
+                against what a clear sky would give, sunny at three quarters or more and cloudy under two fifths. A sensor can't see rain, snow or fog, so
+                when Open-Meteo's model for the station's area names one of those, and at night, the model's description is shown, which can occasionally
+                differ from what the station measures.
+            </p>
+            <p>
+                Some readings are worked out from the others. Wet bulb is the temperature the air can cool to by evaporation. The cloud base is an estimate
+                for fair-weather cumulus, 1,000 feet for every 4.4°F between the temperature and the dew point. Heating and cooling degree days compare
+                the middle of the high and low with 65°F, and growing degree days, from May to September, compare it with 50°F, capping the high at
+                86°F. They cover the charts' period, so they're a guide rather than an official daily count. Press <strong>7 days</strong> above the
+                charts to see the last week; it loads only when pressed, and the page starts on the shorter range each visit.
             </p>
             <p>
                 Every station on each Ambient Weather account appears in the station list, with the first as the home station.

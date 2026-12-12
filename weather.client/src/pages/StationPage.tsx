@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchStation, type StationReport } from '../api/station';
+import { fetchStation, fetchStationWeek, type StationReport, type StationWeekHistory } from '../api/station';
 import { stationWarnings } from '../stationCards';
 import { stationName } from '../stationNames';
 import CurrentConditions from '../components/CurrentConditions';
@@ -23,13 +23,40 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     const [report, setReport] = useState<StationReport>();
     const [error, setError] = useState<string>();
     const [shownStation, setShownStation] = useState(selected);
+    // The week loads only when chosen, and isn't saved, so every visit starts on the last 24 hours.
+    const [showWeek, setShowWeek] = useState(false);
+    const [week, setWeek] = useState<StationWeekHistory>();
+    const [weekError, setWeekError] = useState<string>();
 
     // Clearing the report stops old readings appearing under the new station.
     if (selected !== shownStation) {
         setShownStation(selected);
         setReport(undefined);
         setError(undefined);
+        setShowWeek(false);
+        setWeek(undefined);
+        setWeekError(undefined);
     }
+
+    useEffect(() => {
+        if (!showWeek) {
+            return;
+        }
+
+        const controller = new AbortController();
+        fetchStationWeek(selected, controller.signal)
+            .then(data => {
+                setWeek(data);
+                setWeekError(undefined);
+            })
+            .catch((reason: Error) => {
+                if (!controller.signal.aborted) {
+                    setWeekError(reason.message);
+                }
+            });
+
+        return () => controller.abort();
+    }, [selected, showWeek]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -65,9 +92,10 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     }, [selected]);
 
     const current = report?.current;
-    const history = report?.history ?? [];
-    const range = report?.historyRange === 'Today' ? 'today' : 'last 24 hours';
-    const maxGapMinutes = report?.historyMaxGapMinutes ?? 30;
+    const history = showWeek ? week?.history ?? [] : report?.history ?? [];
+    const range = showWeek ? 'last 7 days' : report?.historyRange === 'Today' ? 'today' : 'last 24 hours';
+    const maxGapMinutes = (showWeek ? week?.historyMaxGapMinutes : report?.historyMaxGapMinutes) ?? 30;
+    const weekMessage = showWeek ? weekError ?? (week?.status === 'Ok' ? null : week?.message) : null;
     const warnings = current ? stationWarnings(current) : [];
 
     return (
@@ -91,11 +119,21 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
                     reading={current}
                     sky={report.sky}
                     trends={report.trends}
+                    derived={report.derived ?? null}
                     range={report.historyRange}
                     unit={unit}
                 />}
 
-            {report?.historyMessage && <p className="error" role="alert">History: {report.historyMessage}</p>}
+            {report?.historyMessage && !showWeek && <p className="error" role="alert">History: {report.historyMessage}</p>}
+            {report && report.status !== 'NeedsKey' &&
+                <div className="chart-span" role="group" aria-label="Chart range">
+                    <button type="button" aria-pressed={!showWeek} onClick={() => setShowWeek(false)}>
+                        {report.historyRange === 'Today' ? 'Today' : '24 hours'}
+                    </button>
+                    <button type="button" aria-pressed={showWeek} onClick={() => setShowWeek(true)}>7 days</button>
+                </div>}
+            {weekMessage && <p className="error" role="alert">7-day history: {weekMessage}</p>}
+            {showWeek && !week && !weekError && <p>Loading 7 days…</p>}
             {history.length > 0 && <StationCharts history={history} range={range} unit={unit} maxGapMinutes={maxGapMinutes} />}
 
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}
@@ -105,7 +143,7 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
                 <footer className="attribution">
                     {report?.modelled
                         ? <>Modelled data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>
-                        : <>Station data from {report?.source}{report?.sky && <>. Sky conditions modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>}</>}
+                        : <>Station data from {report?.source}{report?.sky?.measured && <>. Sky measured by the station's solar sensor</>}{report?.sky && !report.sky.measured && <>. Sky conditions modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>}</>}
                 </footer>}
         </main>
     );

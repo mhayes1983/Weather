@@ -42,10 +42,17 @@ public sealed class StationService(
 
         // A description of the sky now shouldn't sit beside readings that are hours old.
         var sky = status == StationStatus.Ok ? await skies.GetAsync(station) : null;
+        if (status == StationStatus.Ok && current.Value is { } latest)
+        {
+            sky = await MeasuredSkyAsync(station, latest, history.Value ?? [], sky);
+        }
 
         // A trend up to "now" would mislead the same way.
         var trends = status == StationStatus.Ok && current.Value is not null
             ? TrendCalculator.From(current.Value, history.Value ?? [])
+            : null;
+        var derived = status == StationStatus.Ok && current.Value is not null
+            ? DerivedReadings.From(current.Value, trends)
             : null;
 
         return new StationReport(
@@ -60,8 +67,78 @@ public sealed class StationService(
             station.Modelled,
             station.HistoryMaxGapMinutes,
             sky,
-            trends);
+            trends,
+            derived);
     }
+
+    /// <summary>Returns null when the ID is badly formed.</summary>
+    public async Task<StationWeekHistory?> GetWeekHistoryAsync(string? id = null)
+    {
+        var station = await directory.FindAsync(id);
+        if (station is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (!station.HasKeys)
+        {
+            return new StationWeekHistory(StationStatus.NeedsKey, "Needs key", now, []);
+        }
+
+        if (!station.HasWeekHistory)
+        {
+            return new StationWeekHistory(StationStatus.Error, $"{station.Source} doesn't give a week of history for this station.", now, []);
+        }
+
+        // Ambient Weather pages back a day a call at one call a second, so this gets longer than a reading.
+        var week = await GetAsync(
+            station,
+            "week",
+            station.WeekHistoryCacheDuration,
+            station.GetWeekHistoryAsync,
+            TimeSpan.FromSeconds(options.Value.WeekHistoryTimeoutSeconds));
+
+        return new StationWeekHistory(
+            week.Value is null ? StationStatus.Error : StationStatus.Ok,
+            week.Message,
+            now,
+            week.Value ?? [],
+            station.WeekHistoryMaxGapMinutes);
+    }
+
+    // Only for instruments: a modelled station has no sensor to measure with. The sensor can't see
+    // rain, snow, fog or storms, so the model's description stays when it names one of those.
+    private async Task<CurrentSky?> MeasuredSkyAsync(
+        IWeatherStation station,
+        StationReading current,
+        IReadOnlyList<StationHistoryPoint> history,
+        CurrentSky? modelled)
+    {
+        if (station.Modelled || current.SolarRadiationWm2 is null || !station.CanLocate)
+        {
+            return modelled;
+        }
+
+        if (modelled is not null && !DryIcons.Contains(modelled.Icon))
+        {
+            return modelled;
+        }
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(options.Value.OpenMeteoStations.SkyTimeoutMilliseconds));
+            var location = await skies.LocateAsync(station, timeout.Token);
+            return SolarSky.Describe(location, current.ObservedAt, current.SolarRadiationWm2, history) ?? modelled;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Measured sky for station {Id} failed: {Error}", station.Id, exception.GetType().Name);
+            return modelled;
+        }
+    }
+
+    private static readonly HashSet<string> DryIcons = ["clear", "mostly-clear", "partly-cloudy", "cloudy"];
 
     /// <summary>The latest reading, from the same cache as the station's page.</summary>
     /// <exception cref="Exception">The failure that stopped the reading being fetched.</exception>
@@ -77,7 +154,8 @@ public sealed class StationService(
         IWeatherStation station,
         string name,
         TimeSpan ttl,
-        Func<CancellationToken, Task<T>> fetch) where T : class =>
+        Func<CancellationToken, Task<T>> fetch,
+        TimeSpan? timeoutAfter = null) where T : class =>
         cache.GetOrCreateAsync(
             $"station:{station.Id}:{name}",
             async () =>
@@ -85,7 +163,7 @@ public sealed class StationService(
                 var lastGoodKey = $"last-good:station:{station.Id}:{name}";
 
                 // The result is shared through the cache, so this has its own timeout.
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
+                using var timeout = new CancellationTokenSource(timeoutAfter ?? TimeSpan.FromSeconds(options.Value.SourceTimeoutSeconds));
                 try
                 {
                     var value = await fetch(timeout.Token);

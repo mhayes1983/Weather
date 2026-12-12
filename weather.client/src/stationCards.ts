@@ -1,4 +1,4 @@
-import type { PressureTrend, StationHistoryRange, StationReading, StationTrends } from './api/station.ts';
+import type { PressureTrend, StationDerived, StationHistoryRange, StationReading, StationTrends } from './api/station.ts';
 import { displayStationTemperature, type Unit } from './temperature.ts';
 import { compass } from './wind.ts';
 
@@ -69,6 +69,19 @@ function extreme(
     return `${value}, ${time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${earlierDay ? ' yesterday' : ''}`;
 }
 
+// Core works in °F, so a Celsius degree day is 5/9 of one, like any other temperature difference.
+function degreeDays(fahrenheitDays: number | null | undefined, unit: Unit): string {
+    if (fahrenheitDays === null || fahrenheitDays === undefined) {
+        return missing;
+    }
+
+    return (unit === 'C' ? fahrenheitDays * 5 / 9 : fahrenheitDays).toFixed(1);
+}
+
+function cloudBase(feet: number | null | undefined): string {
+    return feet === null || feet === undefined ? missing : `${feet.toLocaleString()} ft`;
+}
+
 function joined(...parts: string[]): string {
     const present = parts.filter(part => part !== missing);
     return present.length > 0 ? present.join(', ') : missing;
@@ -83,12 +96,14 @@ export function stationCards(
     unit: Unit,
     trends?: StationTrends | null,
     range: StationHistoryRange = 'Last24Hours',
+    derived?: StationDerived | null,
 ): StationCard[] {
     const temperature = (fahrenheit: number | null | undefined) => stationTemperature(fahrenheit, unit);
     const lightning = reading.lightning;
     const air = reading.airQuality;
 
     const period = range === 'Today' ? "Today's" : '24-hour';
+    const periodShort = range === 'Today' ? 'today' : '24 h';
 
     const cards: StationCard[] = [
         {
@@ -96,6 +111,11 @@ export function stationCards(
             rows: [
                 [`${period} high`, extreme(trends?.highF, trends?.highAt, reading.observedAt, unit, range)],
                 [`${period} low`, extreme(trends?.lowF, trends?.lowAt, reading.observedAt, unit, range)],
+                ['Wet bulb', temperature(derived?.wetBulbF)],
+                [`Heating degree days (${periodShort})`, derived?.coolingDegreeDays ? missing : degreeDays(derived?.heatingDegreeDays, unit)],
+                // Only one of heating and cooling can be above 0, so the other is left out.
+                [`Cooling degree days (${periodShort})`, derived?.coolingDegreeDays ? degreeDays(derived.coolingDegreeDays, unit) : missing],
+                [`Growing degree days (${periodShort})`, degreeDays(derived?.growingDegreeDays, unit)],
             ],
         },
         {
@@ -131,6 +151,7 @@ export function stationCards(
                 ['Dew point', temperature(reading.dewPointF)],
                 ['Pressure', measure(reading.pressureInHg, ' inHg', 2)],
                 ['3-hour trend', pressureTrend(trends)],
+                ['Cloud base (estimated)', cloudBase(derived?.cloudBaseFt)],
             ],
         },
         {

@@ -91,6 +91,17 @@ public class LocalApiTests
     }
 
     [Theory]
+    [InlineData("home")]
+    [InlineData("om-04086")]
+    [InlineData("not/valid")]
+    public async Task StationWeekMatchesTheController(string id)
+    {
+        using var services = Services(OpenMeteoCurrent());
+
+        AssertSame(await Stations(services).GetWeek(id), await Ask(services, "/api/station/history", ("id", id)));
+    }
+
+    [Theory]
     [InlineData("04086", "open-meteo")]
     [InlineData("ab", "open-meteo")]
     [InlineData("ab", null)]

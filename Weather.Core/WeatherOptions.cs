@@ -15,6 +15,9 @@ public sealed class WeatherOptions
     public int FreeSourceCacheMinutes { get; set; } = 60;
     public int ErrorRetryMinutes { get; set; } = 5;
     public int AlertCacheMinutes { get; set; } = 2;
+
+    /// <summary>A week of Ambient Weather history is about 7 calls at one a second, so it gets longer than other sources.</summary>
+    public int WeekHistoryTimeoutSeconds { get; set; } = 60;
     public string UserAgent { get; set; } = "WeatherTable/1.0 (personal forecast comparison)";
     public KeyedSourceOptions WeatherUnderground { get; set; } = new() { ForecastDays = 5, CacheMinutes = 60 };
 

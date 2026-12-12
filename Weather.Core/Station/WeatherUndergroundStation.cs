@@ -74,9 +74,22 @@ public sealed class WeatherUndergroundStation(
         };
     }
 
-    public async Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken) =>
+        ReadObservations(await GetAsync("all/1day", cancellationToken));
+
+    public bool HasWeekHistory => true;
+
+    public TimeSpan WeekHistoryCacheDuration => TimeSpan.FromMinutes(60);
+
+    // The week comes in hourly steps, which would otherwise count as gaps.
+    public int WeekHistoryMaxGapMinutes => 90;
+
+    /// <summary>One call: hourly summaries for the last 7 days, in the same shape as the day's history.</summary>
+    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken) =>
+        ReadObservations(await GetAsync("hourly/7day", cancellationToken));
+
+    private static List<StationHistoryPoint> ReadObservations(string body)
     {
-        var body = await GetAsync("all/1day", cancellationToken);
         if (string.IsNullOrWhiteSpace(body))
         {
             return [];
