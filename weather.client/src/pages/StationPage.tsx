@@ -164,7 +164,7 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
                 <footer className="attribution">
                     {report?.modelled
                         ? <>Modelled data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>
-                        : <>Station data from {report?.source}{report?.sky?.measured && <>. Sky measured by the station's solar sensor</>}{report?.sky && !report.sky.measured && <>. Sky conditions modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>}</>}
+                        : <>Station data from {report?.source}{report?.sky && <>. Sky conditions modelled by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</>}</>}
                 </footer>}
         </main>
     );

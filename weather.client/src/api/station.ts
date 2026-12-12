@@ -101,8 +101,6 @@ export interface StationSummary {
 export interface CurrentSky {
     conditions: string;
     icon: string;
-    /** True when the station's solar sensor gave it, false when it's Open-Meteo's model. */
-    measured?: boolean;
 }
 
 /** Degree days use the trends' high and low, so they cover the charts' range. */

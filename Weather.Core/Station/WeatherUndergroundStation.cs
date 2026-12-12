@@ -77,9 +77,6 @@ public sealed class WeatherUndergroundStation(
     public async Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken) =>
         ReadObservations(await GetAsync("all/1day", cancellationToken));
 
-    // History has solarRadiationHigh, the highest in each period, while the reading is instant.
-    public bool HistorySolarIsPeak => true;
-
     public bool HasWeekHistory => true;
 
     public TimeSpan WeekHistoryCacheDuration => TimeSpan.FromMinutes(60);

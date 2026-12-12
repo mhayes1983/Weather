@@ -109,11 +109,7 @@ public sealed record StationReport(
     public const int DefaultHistoryMaxGapMinutes = 30;
 }
 
-/// <summary>
-/// <see cref="Measured"/> is true when the station's own solar sensor gave the sky, and false when
-/// it's Open-Meteo's model for the station's location.
-/// </summary>
-public sealed record CurrentSky(string Conditions, string Icon, bool Measured = false);
+public sealed record CurrentSky(string Conditions, string Icon);
 
 /// <summary>
 /// Worked out from the reading and the trends. Degree days use the trends' high and low, so they

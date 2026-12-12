@@ -831,15 +831,6 @@ thead th.measure-header {
     color: var(--text-strong);
 }
 
-/* Says whether the sky came from the station's solar sensor or Open-Meteo's model. */
-.station-sky-source {
-    margin-left: 6px;
-    padding: 0 4px;
-    font-size: 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-}
-
 /* 24 hours or 7 days, in the same style as the Storm Forecast's views. */
 .chart-span {
     display: flex;

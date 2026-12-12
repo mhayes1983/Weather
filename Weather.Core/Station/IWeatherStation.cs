@@ -54,10 +54,4 @@ public interface IWeatherStation
     /// </summary>
     Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
-
-    /// <summary>
-    /// True when history's solar radiation is each period's highest reading rather than a reading,
-    /// so it can't be averaged for the measured sky.
-    /// </summary>
-    bool HistorySolarIsPeak => false;
 }

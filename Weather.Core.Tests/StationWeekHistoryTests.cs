@@ -152,35 +152,6 @@ public class StationWeekHistoryTests
     }
 
     [Fact]
-    public async Task AmbientWithASolarSensorMeasuresTheSky()
-    {
-        // 120.5 W/m² at noon in late October is well under the 520 or so a clear sky gives.
-        var options = AmbientKeys();
-        var http = StubHttp.Json(url => url.Contains("/devices?") ? Devices
-            : url.Contains("weather_code") ? """{"current":{"weather_code":0,"is_day":1}}"""
-            : "[]");
-        var station = TestData.AmbientHome(http, options);
-
-        var report = await Service(http, options, station).GetReportAsync(AmbientWeatherStation.HomeId);
-
-        Assert.Equal(new CurrentSky("Cloudy", "cloudy", true), report!.Sky);
-    }
-
-    [Fact]
-    public async Task ModelledRainIsKeptOverTheSensor()
-    {
-        var options = AmbientKeys();
-        var http = StubHttp.Json(url => url.Contains("/devices?") ? Devices
-            : url.Contains("weather_code") ? """{"current":{"weather_code":63,"is_day":1}}"""
-            : "[]");
-        var station = TestData.AmbientHome(http, options);
-
-        var report = await Service(http, options, station).GetReportAsync(AmbientWeatherStation.HomeId);
-
-        Assert.Equal(new CurrentSky("Rain", "rain"), report!.Sky);
-    }
-
-    [Fact]
     public async Task AmbientWeekStartsBeforeTheCachedDay()
     {
         var options = AmbientKeys();
@@ -240,30 +211,5 @@ public class StationWeekHistoryTests
         Assert.Equal(StationStatus.Ok, week!.Status);
         Assert.StartsWith("Showing last good data", week.Message);
         Assert.Single(week.History);
-    }
-
-    [Fact]
-    public async Task WeatherUndergroundMeasuresTheSkyFromTheReadingAlone()
-    {
-        // History's 900s are each period's peak; the instant reading of 120 is what the sky is now.
-        var options = AmbientKeys();
-        var current = $$"""
-            { "observations": [{ "obsTimeUtc": "{{TestData.Now:O}}", "solarRadiation": 120, "lat": 43.93, "lon": -69.97,
-              "imperial": { "temp": 50 } }] }
-            """;
-        var history = $$"""
-            { "observations": [
-                { "obsTimeUtc": "{{TestData.Now.AddMinutes(-10):O}}", "solarRadiationHigh": 900, "imperial": { "tempAvg": 50 } },
-                { "obsTimeUtc": "{{TestData.Now.AddMinutes(-5):O}}", "solarRadiationHigh": 900, "imperial": { "tempAvg": 50 } }
-            ] }
-            """;
-        var http = StubHttp.Json(url => url.Contains("weather_code") ? """{"current":{"weather_code":1,"is_day":1}}"""
-            : url.Contains("all/1day") ? history
-            : current);
-        var station = new WeatherUndergroundStation(new WeatherStationOptions { Id = "KMEBRUNS32", Name = "Test", Zip = "04086" }, http, options);
-
-        var report = await Service(http, options, station).GetReportAsync("KMEBRUNS32");
-
-        Assert.Equal(new CurrentSky("Cloudy", "cloudy", true), report!.Sky);
     }
 }

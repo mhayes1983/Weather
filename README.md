@@ -7,7 +7,6 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 ## Features
 
 - Station page with current conditions, trends, wet bulb, estimated cloud base and degree days, and 24-hour charts with a 7-day view, refreshed every minute, with cards and charts you can reorder and collapse
-- A sky description measured by the station's solar sensor by day, or modelled by Open-Meteo
 - Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
@@ -286,7 +285,7 @@ Lists the stations for the dropdown: your home station, then any other Ambient W
 
 Returns a station's current readings and history. The `id` value is optional and defaults to your home station. All temperatures are in °F. It returns 404 for a badly formed station ID.
 
-`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds `conditions` and `icon` for the station's location, with `measured` true when the station's solar sensor gave them and false when they're Open-Meteo's model, or null when they aren't available. `derived` holds the wet bulb, estimated cloud base and degree days, or null when the station isn't reporting.
+`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds Open-Meteo's `conditions` and `icon` for the station's location, or null when they aren't available. `derived` holds the wet bulb, estimated cloud base and degree days, or null when the station isn't reporting.
 
 `GET /api/station/history?id=KMESCARB113`
 
@@ -306,6 +305,7 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 
 ### From data already fetched
 
+- A measured sky from a station's solar sensor. Tried in version 2 and removed: the home station's sensor never read more than about half of a clear sky, even at midday in December, so a fixed clear-sky threshold called sunny days Cloudy. It would need calibrating to each sensor (M)
 - Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
 - Forecast accuracy for Open-Meteo models, using its Previous Runs API against the station's readings, with no database (L)
 

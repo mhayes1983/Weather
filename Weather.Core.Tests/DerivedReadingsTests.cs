@@ -5,8 +5,6 @@ namespace Weather.Core.Tests;
 
 public class DerivedReadingsTests
 {
-    private static readonly GeoPoint Topsham = new(43.9281, -69.9656);
-
     private static StationReading Reading(double? temperature = 68, double? humidity = 50, double? dewPoint = 48.6, int month = 10) => new()
     {
         ObservedAt = new DateTimeOffset(2026, month, 15, 16, 0, 0, TimeSpan.Zero),
@@ -73,50 +71,5 @@ public class DerivedReadingsTests
     public void NothingToWorkOutIsNull()
     {
         Assert.Null(DerivedReadings.From(Reading(null, null, null), null));
-    }
-
-    [Fact]
-    public void SunIsHighAtNoonOnTheSolsticeAndDownAtMidnight()
-    {
-        // Solar noon in Topsham is about 16:40 UTC, when the sun is 90 - 43.9 + 23.4 = 69.5° up.
-        Assert.Equal(69.5, SolarSky.SunElevationDegrees(Topsham, new DateTimeOffset(2026, 6, 21, 16, 40, 0, TimeSpan.Zero)), 1.0);
-        Assert.True(SolarSky.SunElevationDegrees(Topsham, new DateTimeOffset(2026, 6, 21, 4, 40, 0, TimeSpan.Zero)) < 0);
-    }
-
-    [Theory]
-    [InlineData(900.0, "Sunny")]
-    [InlineData(500.0, "Partly Cloudy")]
-    [InlineData(150.0, "Cloudy")]
-    public void MeasuredSkyComparesTheSensorWithAClearSky(double wm2, string expected)
-    {
-        var noon = new DateTimeOffset(2026, 6, 21, 16, 40, 0, TimeSpan.Zero);
-
-        var sky = SolarSky.Describe(Topsham, noon, wm2, []);
-
-        Assert.Equal(expected, sky!.Conditions);
-        Assert.True(sky.Measured);
-    }
-
-    [Fact]
-    public void MeasuredSkyAveragesTheLastFifteenMinutes()
-    {
-        var noon = new DateTimeOffset(2026, 6, 21, 16, 40, 0, TimeSpan.Zero);
-        var history = new[]
-        {
-            new StationHistoryPoint(noon.AddMinutes(-10), null, null, null, null, null, SolarRadiationWm2: 900),
-            new StationHistoryPoint(noon.AddMinutes(-5), null, null, null, null, null, SolarRadiationWm2: 900),
-            new StationHistoryPoint(noon.AddMinutes(-60), null, null, null, null, null, SolarRadiationWm2: 0),
-        };
-
-        // One cloudy reading among sunny ones doesn't make it cloudy, and the older one isn't counted.
-        Assert.Equal("Sunny", SolarSky.Describe(Topsham, noon, 600, history)!.Conditions);
-    }
-
-    [Fact]
-    public void LowSunGivesNoMeasuredSky()
-    {
-        var dusk = new DateTimeOffset(2026, 6, 22, 0, 30, 0, TimeSpan.Zero);
-
-        Assert.Null(SolarSky.Describe(Topsham, dusk, 20, []));
     }
 }

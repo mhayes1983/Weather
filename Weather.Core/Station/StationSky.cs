@@ -19,10 +19,6 @@ public sealed class StationSky(
     IOptions<WeatherOptions> options,
     ILogger<StationSky> logger)
 {
-    /// <summary>The station's location, from the same cache as the modelled sky and alerts.</summary>
-    public Task<GeoPoint> LocateAsync(IWeatherStation station, CancellationToken cancellationToken) =>
-        locator.GetAsync(station, cancellationToken);
-
     public Task<CurrentSky?> GetAsync(IWeatherStation station) =>
         cache.GetOrCreateAsync<CurrentSky?>(
             $"station-sky:{station.Id}",

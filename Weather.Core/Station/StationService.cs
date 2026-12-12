@@ -42,10 +42,6 @@ public sealed class StationService(
 
         // A description of the sky now shouldn't sit beside readings that are hours old.
         var sky = status == StationStatus.Ok ? await skies.GetAsync(station) : null;
-        if (status == StationStatus.Ok && current.Value is { } latest)
-        {
-            sky = await MeasuredSkyAsync(station, latest, history.Value ?? [], sky);
-        }
 
         // A trend up to "now" would mislead the same way.
         var trends = status == StationStatus.Ok && current.Value is not null
@@ -115,42 +111,6 @@ public sealed class StationService(
             week.Value ?? [],
             station.WeekHistoryMaxGapMinutes);
     }
-
-    // Only for instruments: a modelled station has no sensor to measure with. The sensor can't see
-    // rain, snow, fog or storms, so the model's description stays when it names one of those.
-    private async Task<CurrentSky?> MeasuredSkyAsync(
-        IWeatherStation station,
-        StationReading current,
-        IReadOnlyList<StationHistoryPoint> history,
-        CurrentSky? modelled)
-    {
-        if (station.Modelled || current.SolarRadiationWm2 is null || !station.CanLocate)
-        {
-            return modelled;
-        }
-
-        if (modelled is not null && !DryIcons.Contains(modelled.Icon))
-        {
-            return modelled;
-        }
-
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(options.Value.OpenMeteoStations.SkyTimeoutMilliseconds));
-            var location = await skies.LocateAsync(station, timeout.Token);
-
-            // Each period's highest reading would catch the sunny moments under broken cloud.
-            var smoothing = station.HistorySolarIsPeak ? [] : history;
-            return SolarSky.Describe(location, current.ObservedAt, current.SolarRadiationWm2, smoothing) ?? modelled;
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning("Measured sky for station {Id} failed: {Error}", station.Id, exception.GetType().Name);
-            return modelled;
-        }
-    }
-
-    private static readonly HashSet<string> DryIcons = ["clear", "mostly-clear", "partly-cloudy", "cloudy"];
 
     /// <summary>The latest reading, from the same cache as the station's page.</summary>
     /// <exception cref="Exception">The failure that stopped the reading being fetched.</exception>

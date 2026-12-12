@@ -23,11 +23,7 @@ function CurrentConditions({ reading, sky, trends, derived, range, unit }: Curre
         <>
             <p className="station-temperature">
                 <strong>{stationTemperature(reading.temperatureF, unit)}</strong>
-                {sky &&
-                    <span className="station-sky">
-                        <span aria-hidden="true">{weatherIcon(sky.icon)}</span> {sky.conditions}
-                        <span className="station-sky-source">{sky.measured ? 'Measured' : 'Modelled'}</span>
-                    </span>}
+                {sky && <span className="station-sky"><span aria-hidden="true">{weatherIcon(sky.icon)}</span> {sky.conditions}</span>}
                 <span>Feels like {stationTemperature(reading.feelsLikeF, unit)}</span>
             </p>
 
