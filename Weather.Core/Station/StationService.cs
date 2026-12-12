@@ -91,12 +91,21 @@ public sealed class StationService(
             return new StationWeekHistory(StationStatus.Error, $"{station.Source} doesn't give a week of history for this station.", now, []);
         }
 
+        // The page's own history is usually cached already, so a station that pages back can start
+        // where it ends. Last good data isn't used, because the week would then have a gap.
+        IReadOnlyList<StationHistoryPoint> latest = [];
+        if (station.WeekHistoryExtendsRecent)
+        {
+            var recent = await GetAsync(station, "history", station.HistoryCacheDuration, station.GetHistoryAsync);
+            latest = recent.Message is null ? recent.Value ?? [] : [];
+        }
+
         // Ambient Weather pages back a day a call at one call a second, so this gets longer than a reading.
         var week = await GetAsync(
             station,
             "week",
             station.WeekHistoryCacheDuration,
-            station.GetWeekHistoryAsync,
+            token => station.GetWeekHistoryAsync(latest, token),
             TimeSpan.FromSeconds(options.Value.WeekHistoryTimeoutSeconds));
 
         return new StationWeekHistory(
@@ -129,7 +138,10 @@ public sealed class StationService(
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(options.Value.OpenMeteoStations.SkyTimeoutMilliseconds));
             var location = await skies.LocateAsync(station, timeout.Token);
-            return SolarSky.Describe(location, current.ObservedAt, current.SolarRadiationWm2, history) ?? modelled;
+
+            // Each period's highest reading would catch the sunny moments under broken cloud.
+            var smoothing = station.HistorySolarIsPeak ? [] : history;
+            return SolarSky.Describe(location, current.ObservedAt, current.SolarRadiationWm2, smoothing) ?? modelled;
         }
         catch (Exception exception)
         {

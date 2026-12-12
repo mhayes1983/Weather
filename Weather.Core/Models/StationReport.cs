@@ -126,7 +126,10 @@ public sealed record StationDerived(
     double? CoolingDegreeDays,
     double? GrowingDegreeDays);
 
-/// <summary>A station's last 7 days, fetched only when asked for, so the minute refresh stays small.</summary>
+/// <summary>
+/// A station's last 7 days, fetched only when asked for, so the minute refresh stays small.
+/// A <see cref="Message"/> with an Ok status means it's last good data, which must be shown as such.
+/// </summary>
 public sealed record StationWeekHistory(
     StationStatus Status,
     string? Message,

@@ -77,6 +77,9 @@ public sealed class WeatherUndergroundStation(
     public async Task<IReadOnlyList<StationHistoryPoint>> GetHistoryAsync(CancellationToken cancellationToken) =>
         ReadObservations(await GetAsync("all/1day", cancellationToken));
 
+    // History has solarRadiationHigh, the highest in each period, while the reading is instant.
+    public bool HistorySolarIsPeak => true;
+
     public bool HasWeekHistory => true;
 
     public TimeSpan WeekHistoryCacheDuration => TimeSpan.FromMinutes(60);
@@ -85,7 +88,7 @@ public sealed class WeatherUndergroundStation(
     public int WeekHistoryMaxGapMinutes => 90;
 
     /// <summary>One call: hourly summaries for the last 7 days, in the same shape as the day's history.</summary>
-    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken) =>
         ReadObservations(await GetAsync("hourly/7day", cancellationToken));
 
     private static List<StationHistoryPoint> ReadObservations(string body)

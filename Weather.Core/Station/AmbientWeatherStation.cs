@@ -256,16 +256,20 @@ public sealed class AmbientWeatherStation : IWeatherStation
 
     public bool HasWeekHistory => true;
 
+    public bool WeekHistoryExtendsRecent => true;
+
     /// <summary>
     /// Ambient gives 288 records a call (a day at 5-minute steps), newest first, so a week pages
     /// back by `endDate` through the account's queue, which keeps to one call a second.
     /// </summary>
-    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken)
     {
         var device = _device ?? _lastFound ?? await FindDeviceAsync(cancellationToken);
         var since = _catalog.Time.GetUtcNow() - WeekWindow;
-        var points = new List<StationHistoryPoint>();
-        long? endDate = null;
+
+        // The 24 hours the page already has are the first page, so paging starts before them.
+        var points = recent.ToList();
+        long? endDate = points.Count > 0 ? points.Min(point => point.Time).ToUnixTimeMilliseconds() : null;
 
         for (var page = 0; page < MaxWeekPages; page++)
         {

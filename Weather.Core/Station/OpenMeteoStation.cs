@@ -103,7 +103,7 @@ public sealed class OpenMeteoStation(
 
     public TimeSpan WeekHistoryCacheDuration => HistoryCacheDuration;
 
-    public Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken) =>
         GetHoursAsync(7, TimeSpan.FromDays(7), cancellationToken);
 
     private async Task<IReadOnlyList<StationHistoryPoint>> GetHoursAsync(int pastDays, TimeSpan length, CancellationToken cancellationToken)

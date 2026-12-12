@@ -11,6 +11,8 @@ import type { Unit } from '../temperature';
 import type { Route } from '../useRoute';
 
 const refreshMs = 60_000;
+// The server keeps a week for 30 minutes, so asking more often would only return the same one.
+const weekRefreshMs = 30 * 60_000;
 
 interface StationPageProps {
     selected: string;
@@ -44,18 +46,33 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
         }
 
         const controller = new AbortController();
-        fetchStationWeek(selected, controller.signal)
-            .then(data => {
-                setWeek(data);
-                setWeekError(undefined);
-            })
-            .catch((reason: Error) => {
-                if (!controller.signal.aborted) {
-                    setWeekError(reason.message);
-                }
-            });
 
-        return () => controller.abort();
+        function loadWeek() {
+            fetchStationWeek(selected, controller.signal)
+                .then(data => {
+                    setWeek(data);
+                    setWeekError(undefined);
+                })
+                .catch((reason: Error) => {
+                    if (!controller.signal.aborted) {
+                        setWeekError(reason.message);
+                    }
+                });
+        }
+
+        function loadWeekIfVisible() {
+            if (!document.hidden) {
+                loadWeek();
+            }
+        }
+
+        loadWeek();
+        const timer = window.setInterval(loadWeekIfVisible, weekRefreshMs);
+
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+        };
     }, [selected, showWeek]);
 
     useEffect(() => {
@@ -95,7 +112,8 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     const history = showWeek ? week?.history ?? [] : report?.history ?? [];
     const range = showWeek ? 'last 7 days' : report?.historyRange === 'Today' ? 'today' : 'last 24 hours';
     const maxGapMinutes = (showWeek ? week?.historyMaxGapMinutes : report?.historyMaxGapMinutes) ?? 30;
-    const weekMessage = showWeek ? weekError ?? (week?.status === 'Ok' ? null : week?.message) : null;
+    // An Ok week with a message is last good data, which must say so like any other.
+    const weekMessage = showWeek ? weekError ?? week?.message : null;
     const warnings = current ? stationWarnings(current) : [];
 
     return (
@@ -134,6 +152,9 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
                 </div>}
             {weekMessage && <p className="error" role="alert">7-day history: {weekMessage}</p>}
             {showWeek && !week && !weekError && <p>Loading 7 days…</p>}
+            {/* The week is cached for up to 30 minutes, so its newest point says how current it is. */}
+            {showWeek && week && week.history.length > 0 &&
+                <p className="location">7 days up to {new Date(week.history[week.history.length - 1].time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>}
             {history.length > 0 && <StationCharts history={history} range={range} unit={unit} maxGapMinutes={maxGapMinutes} />}
 
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}

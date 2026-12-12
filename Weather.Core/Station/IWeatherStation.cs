@@ -44,7 +44,20 @@ public interface IWeatherStation
 
     int WeekHistoryMaxGapMinutes => HistoryMaxGapMinutes;
 
-    /// <summary>The last 7 days, oldest first. Only called when <see cref="HasWeekHistory"/> is true.</summary>
-    Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(CancellationToken cancellationToken) =>
+    /// <summary>True when the week pages back from the page's own history, which is then passed in.</summary>
+    bool WeekHistoryExtendsRecent => false;
+
+    /// <summary>
+    /// The last 7 days, oldest first. Only called when <see cref="HasWeekHistory"/> is true.
+    /// <paramref name="recent"/> is the page's own fresh history, or empty, so a station that pages
+    /// back can start where it ends rather than fetch it again.
+    /// </summary>
+    Task<IReadOnlyList<StationHistoryPoint>> GetWeekHistoryAsync(IReadOnlyList<StationHistoryPoint> recent, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+
+    /// <summary>
+    /// True when history's solar radiation is each period's highest reading rather than a reading,
+    /// so it can't be averaged for the measured sky.
+    /// </summary>
+    bool HistorySolarIsPeak => false;
 }
