@@ -260,8 +260,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 <strong>Use my location</strong> in setup fills in your ZIP code from your approximate location. In
                 the <strong>Backup</strong> section of Settings, <strong>Export settings</strong> saves your stations, names, layouts,
-                storm towns and settings to a file in Downloads (Android 10 and later), without keys, encrypted with a
-                password you choose, and <strong>Import settings</strong> reads one back with that password, on this phone or
+                storm towns, settings and keys to a file in Downloads (Android 10 and later), encrypted with a password
+                you choose, and <strong>Import settings</strong> reads one back with that password, on this phone or
                 another. The password isn't kept anywhere, so a forgotten one can't be recovered. On Android 12 and later, the Auto theme uses your wallpaper's colours.
             </p>
             <p>

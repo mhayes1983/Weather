@@ -73,7 +73,7 @@ public static class MorningSummary
 
         // The reading's name before the forecast's, which for a modelled home station is only its ZIP, as on the widget.
         var name = state.StationName ?? state.Widget.StationName ?? forecast?.StationName ?? "Your station";
-        var (title, text) = PhoneDisplay.MorningSummary(name, forecast, alerts, fahrenheit => WeatherWidget.Degrees(fahrenheit, state.Celsius));
+        var (title, text) = PhoneDisplay.MorningSummary(name, forecast, alerts, fahrenheit => WeatherWidget.DegreesWithUnit(fahrenheit, state.Celsius));
 
         EnsureChannel(context);
         var open = context.PackageManager!.GetLaunchIntentForPackage(context.PackageName!)!;

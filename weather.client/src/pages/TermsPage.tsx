@@ -10,7 +10,7 @@ function TermsPage({ onNavigate }: TermsPageProps) {
         <main className="prose">
             <header>
                 <h1>Terms of Use</h1>
-                <p className="location">Effective December 12, 2026</p>
+                <p className="location">Effective December 13, 2026</p>
             </header>
 
             <p>
@@ -53,8 +53,8 @@ function TermsPage({ onNavigate }: TermsPageProps) {
             <p>
                 These terms also apply to the Android app. Any Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing or Tomorrow.io
                 keys you enter, for any number of accounts, and the app name and contact you give MET Norway, are your own, and
-                your use of them is subject to those providers' terms and limits. Settings files you export are yours to keep
-                safe; they never contain keys. The app doesn't use the site's
+                your use of them is subject to those providers' terms and limits. Settings files you export hold your keys, encrypted with your password, and are yours to keep
+                safe, along with the password. The app doesn't use the site's
                 allowance with data providers.
             </p>
 

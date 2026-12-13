@@ -118,10 +118,10 @@ function BackupSettings() {
                 </form>}
             <p className="settings-note" role="status">
                 {backupMessage ?? (backup === 'export'
-                    ? "The file is encrypted with this password. It can't be recovered, so keep it somewhere safe."
+                    ? "The file holds your keys, encrypted with this password. It can't be recovered, so keep it somewhere safe."
                     : backup === 'import'
                         ? 'Type the password the file was saved with, then choose it.'
-                        : 'Your stations, names, layouts, storm towns and these settings, in a password-protected file. Keys stay on this phone.')}
+                        : 'Your stations, names, layouts, storm towns, settings and keys, in a password-protected file, to set up another phone or this one again.')}
             </p>
         </fieldset>
     );

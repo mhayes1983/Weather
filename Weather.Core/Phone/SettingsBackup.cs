@@ -8,8 +8,9 @@ namespace Weather.Core.Phone;
 public sealed record AmbientStationSetting(string DeviceId, string? Name, string? Zip, bool Hidden, bool Home);
 
 /// <summary>
-/// The app's exported settings file: the client's saved choices from localStorage, setup without any keys, and the
-/// phone settings. Keys never go in it, so a phone it's imported on keeps its own.
+/// The app's exported settings file: the client's saved choices from localStorage, setup, the phone settings and
+/// the keys. Keys are only ever written to a file encrypted with the person's password (<see cref="SettingsCrypto"/>),
+/// and only read from one, and they never reach the client.
 /// </summary>
 public sealed record SettingsBackup(
     string App,
@@ -17,7 +18,25 @@ public sealed record SettingsBackup(
     DateTimeOffset Exported,
     Dictionary<string, string?> Browser,
     BackupSetup? Setup,
-    BackupPhone? Phone);
+    BackupPhone? Phone,
+    BackupKeys? Keys = null);
+
+/// <summary>
+/// The keys saved in setup. A null key wasn't set when the file was saved, so importing leaves the phone's own.
+/// MET Norway's User-Agent isn't a key, but it holds a contact, so it's kept with them.
+/// </summary>
+public sealed record BackupKeys(
+    string? WeatherUnderground,
+    string? WeatherApi,
+    string? AirNow,
+    string? MetNorwayUserAgent,
+    string? PirateWeather,
+    string? VisualCrossing,
+    string? TomorrowIo,
+    List<BackupAmbientKeys> Ambient);
+
+/// <summary>An Ambient Weather account's two keys, the first account first.</summary>
+public sealed record BackupAmbientKeys(string ApiKey, string ApplicationKey);
 
 /// <summary>Setup's choices. Ambient Weather device IDs come from the account's key, so they match only with the same keys.</summary>
 public sealed record BackupSetup(
@@ -41,13 +60,20 @@ public static class SettingsBackups
 
     private const int MaxItems = 200;
 
+    /// <summary>Far longer than any real key or User-Agent.</summary>
+    public const int MaxKeyLength = 500;
+
+    /// <summary>More Ambient Weather accounts than anyone has.</summary>
+    public const int MaxAmbientAccounts = 20;
+
     private const string Unreadable = "That settings file couldn't be read.";
 
     /// <summary>
     /// Why a file can't be imported, or null when every part of it is well formed, including everything the client
-    /// will check again, so an import is never half applied. Nothing is written before this.
+    /// will check again, so an import is never half applied. Nothing is written before this. Keys are refused from a
+    /// file that wasn't encrypted, since this app never writes one.
     /// </summary>
-    public static string? Problem(SettingsBackup? backup)
+    public static string? Problem(SettingsBackup? backup, bool encrypted = true)
     {
         if (backup is null || backup.App != AppName || backup.Browser is null)
         {
@@ -69,6 +95,11 @@ public static class SettingsBackups
             return Unreadable;
         }
 
+        if (backup.Keys is { } keys && (!encrypted || !IsWellFormed(keys)))
+        {
+            return Unreadable;
+        }
+
         if (backup.Phone is { } phone
             && (phone.MorningTime is null
                 || !TimeOnly.TryParseExact(phone.MorningTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
@@ -77,6 +108,29 @@ public static class SettingsBackups
         }
 
         return null;
+    }
+
+    private static bool IsWellFormed(BackupKeys keys) =>
+        new[] { keys.WeatherUnderground, keys.WeatherApi, keys.AirNow, keys.MetNorwayUserAgent, keys.PirateWeather, keys.VisualCrossing, keys.TomorrowIo }
+            .All(key => key is null || IsKey(key))
+        && keys.Ambient is not null && keys.Ambient.Count <= MaxAmbientAccounts
+        && keys.Ambient.All(account => account is not null && IsKey(account.ApiKey) && IsKey(account.ApplicationKey));
+
+    // Keys go into query strings and headers, so control characters are refused outright.
+    private static bool IsKey(string? key) =>
+        !string.IsNullOrWhiteSpace(key) && key.Length <= MaxKeyLength && !key.Any(char.IsControl);
+
+    /// <summary>
+    /// The file's Ambient Weather accounts this phone doesn't have yet, matched by API key, in the file's order.
+    /// The phone's own accounts stay as they are, so their device IDs and station settings don't change.
+    /// </summary>
+    public static List<BackupAmbientKeys> NewAmbientAccounts(IEnumerable<string> phoneApiKeys, IEnumerable<BackupAmbientKeys> imported)
+    {
+        var known = phoneApiKeys.Select(key => key.Trim()).ToHashSet(StringComparer.Ordinal);
+        return imported
+            .Select(account => new BackupAmbientKeys(account.ApiKey.Trim(), account.ApplicationKey.Trim()))
+            .Where(account => known.Add(account.ApiKey))
+            .ToList();
     }
 
     private static bool IsWellFormed(BackupSetup setup) =>

@@ -77,4 +77,42 @@ public class SettingsBackupTests
 
         Assert.Equal([new AmbientStationSetting(A, "Barn", null, false, true)], merged);
     }
+
+    private static BackupKeys Keys() => new("wu", null, null, "weather-table/1.0 someone@example.com", null, null, null, [new("api-1", "app-1")]);
+
+    [Fact]
+    public void AcceptsKeysInAnEncryptedFile() => Assert.Null(SettingsBackups.Problem(Valid() with { Keys = Keys() }));
+
+    [Fact]
+    public void RefusesKeysInAPlainFile() =>
+        Assert.Equal("That settings file couldn't be read.", SettingsBackups.Problem(Valid() with { Keys = Keys() }, encrypted: false));
+
+    [Fact]
+    public void APlainFileWithoutKeysIsFine() => Assert.Null(SettingsBackups.Problem(Valid(), encrypted: false));
+
+    public static TheoryData<string, BackupKeys> DamagedKeys => new()
+    {
+        { "blank key", Keys() with { AirNow = " " } },
+        { "control character", Keys() with { WeatherUnderground = "wu\r\nX-Other: 1" } },
+        { "long key", Keys() with { TomorrowIo = new string('k', SettingsBackups.MaxKeyLength + 1) } },
+        { "no Ambient list", Keys() with { Ambient = null! } },
+        { "half an Ambient account", Keys() with { Ambient = [new("api-1", "")] } },
+        { "too many accounts", Keys() with { Ambient = [.. Enumerable.Repeat(new BackupAmbientKeys("a", "b"), SettingsBackups.MaxAmbientAccounts + 1)] } },
+    };
+
+    [Theory]
+    [MemberData(nameof(DamagedKeys))]
+    public void RejectsDamagedKeys(string because, BackupKeys keys)
+    {
+        _ = because;
+        Assert.Equal("That settings file couldn't be read.", SettingsBackups.Problem(Valid() with { Keys = keys }));
+    }
+
+    [Fact]
+    public void OnlyNewAmbientAccountsAreAdded()
+    {
+        var added = SettingsBackups.NewAmbientAccounts(["api-1"], [new(" api-1 ", "app-1"), new("api-2", " app-2 "), new("api-2", "again")]);
+
+        Assert.Equal([new BackupAmbientKeys("api-2", "app-2")], added);
+    }
 }

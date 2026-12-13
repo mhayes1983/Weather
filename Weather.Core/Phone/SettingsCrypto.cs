@@ -33,6 +33,20 @@ public static class SettingsCrypto
             ? $"Use a password of at least {MinPasswordLength} characters."
             : null;
 
+    /// <summary>Whether a file is in the encrypted format, whatever is inside it.</summary>
+    public static bool IsEncrypted(string file)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(file);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("encrypted", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     public static string Encrypt(string json, string password, int iterations = Iterations)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltBytes);
