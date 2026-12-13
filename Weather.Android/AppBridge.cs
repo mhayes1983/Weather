@@ -143,13 +143,20 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     }
 
     /// <summary>
-    /// Saves the client's choices (sent as JSON), setup without keys, and the phone settings to a file in Downloads.
+    /// Saves the client's choices (sent as JSON), setup, the phone settings and the keys to a file in Downloads,
+    /// encrypted with the password the person chose. The password is never kept, and the keys are read here, so
+    /// they never cross the bridge.
     /// </summary>
-    public async Task<string> ExportSettings(string browserJson)
+    public async Task<string> ExportSettings(string browserJson, string password)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(29))
         {
             return JsonSerializer.Serialize(new ExportResult(false, null, "Exporting settings needs Android 10 or later."), AppJson.Default.ExportResult);
+        }
+
+        if (SettingsCrypto.PasswordProblem(password) is { } passwordProblem)
+        {
+            return JsonSerializer.Serialize(new ExportResult(false, null, passwordProblem), AppJson.Default.ExportResult);
         }
 
         ExportResult result;
@@ -165,9 +172,13 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 DateTimeOffset.Now,
                 browser,
                 settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
-                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)));
+                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                await ReadKeysAsync(settings));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
-            var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup));
+            // Deriving the key takes about a second, so it stays off the UI thread.
+            var json = JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup);
+            var encrypted = await Task.Run(() => SettingsCrypto.Encrypt(json, password));
+            var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, encrypted);
             result = new ExportResult(true, saved, null);
         }
         catch (Exception exception) when (exception is IOException or JsonException or Java.Lang.Exception)
@@ -179,16 +190,16 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     }
 
     /// <summary>
-    /// Reads a settings file the person picks. Every part is checked, and the ZIP code looked up, before anything is
-    /// written. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// Reads a settings file the person picks, decrypted with the password they give. Every part is checked, and the
+    /// ZIP code looked up, before anything is written. A wrong password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
     /// </summary>
-    public async Task<string> ImportSettings()
+    public async Task<string> ImportSettings(string password)
     {
-        var result = await ImportAsync();
+        var result = await ImportAsync(password);
         return JsonSerializer.Serialize(result, AppJson.Default.ImportResult);
     }
 
-    private async Task<ImportResult> ImportAsync()
+    private async Task<ImportResult> ImportAsync(string password)
     {
         const string unreadable = "That settings file couldn't be read.";
         SettingsBackup? backup;
@@ -202,14 +213,21 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
             await using var stream = await file.OpenReadAsync();
             using var reader = new StreamReader(stream);
-            var buffer = new char[SettingsBackups.MaxCharacters + 1];
+            var buffer = new char[SettingsCrypto.MaxFileCharacters + 1];
             var read = await reader.ReadBlockAsync(buffer);
-            if (read > SettingsBackups.MaxCharacters)
+            if (read > SettingsCrypto.MaxFileCharacters)
             {
                 return new ImportResult(false, unreadable, null);
             }
 
-            backup = JsonSerializer.Deserialize(new string(buffer, 0, read), AppJson.Default.SettingsBackup);
+            var text = new string(buffer, 0, read);
+            var (json, decryptProblem) = await Task.Run(() => SettingsCrypto.Decrypt(text, password));
+            if (json is null || json.Length > SettingsBackups.MaxCharacters)
+            {
+                return new ImportResult(false, decryptProblem ?? unreadable, null);
+            }
+
+            backup = JsonSerializer.Deserialize(json, AppJson.Default.SettingsBackup);
         }
         catch (Exception exception) when (exception is JsonException or IOException or NotSupportedException or Java.Lang.Exception)
         {
@@ -238,17 +256,47 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             }
         }
 
+        // Extra Ambient Weather accounts are listed in the settings, so keys need settings to be saved with: the
+        // file's setup or this phone's own.
+        if (backup.Keys is not null && backup.Setup is null && store.Load() is null)
+        {
+            return new ImportResult(false, "That file has keys but no setup. Finish setup on this phone, then import it again.", null);
+        }
+
+        // Everything has been checked, so from here it's written. The file's keys win, a key it doesn't have stays,
+        // and its Ambient Weather accounts are added to this phone's. If secure storage fails part-way, the keys
+        // already written are put back and nothing else is changed.
+        var accountIds = store.Load()?.AmbientAccountIds;
+        if (backup.Keys is { } keys)
+        {
+            try
+            {
+                accountIds = await WriteKeysAsync(keys);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return new ImportResult(false, "Your keys couldn't be saved on this phone, so nothing was imported.", null);
+            }
+        }
+
         if (backup.Setup is { } imported && location is not null)
         {
-            // This phone's own Ambient Weather accounts stay, since their keys aren't in the file, and so do its
-            // own station settings, joined with the file's.
+            // This phone's own station settings stay, joined with the file's.
             var current = store.Load();
             store.Save(new AppSettings(
                 location,
                 imported.StationIds,
                 imported.AddedStationIds,
-                current?.AmbientAccountIds,
+                accountIds,
                 SettingsBackups.MergeAmbient(current?.AmbientStations, imported.AmbientStations)));
+        }
+        else if (backup.Keys is not null && store.Load() is { } current)
+        {
+            store.Save(current with { AmbientAccountIds = accountIds });
+        }
+
+        if (backup.Setup is not null || backup.Keys is not null)
+        {
             await host.LoadAsync();
         }
 
@@ -266,6 +314,108 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         }
 
         return new ImportResult(true, null, backup.Browser);
+    }
+
+    private async Task<BackupKeys> ReadKeysAsync(AppSettings? settings)
+    {
+        var ambient = new List<BackupAmbientKeys>();
+        foreach (var account in SettingsStore.AmbientAccounts(settings))
+        {
+            if (await store.GetAmbientKeysAsync(account) is { } keys)
+            {
+                ambient.Add(new BackupAmbientKeys(keys.ApiKey, keys.ApplicationKey));
+            }
+        }
+
+        async Task<string?> Key(string name) => await store.GetKeyAsync(name) is { } key && !string.IsNullOrWhiteSpace(key) ? key : null;
+        return new BackupKeys(
+            await Key(SettingsStore.WeatherUndergroundKey),
+            await Key(SettingsStore.WeatherApiKey),
+            await Key(SettingsStore.AirNowKey),
+            await Key(SettingsStore.MetNorwayUserAgent),
+            await Key(SettingsStore.PirateWeatherKey),
+            await Key(SettingsStore.VisualCrossingKey),
+            await Key(SettingsStore.TomorrowIoKey),
+            ambient);
+    }
+
+    // Writes an import's keys and returns the extra Ambient Weather accounts to keep. A null key leaves the phone's
+    // own. The phone's accounts stay as they are, so their device IDs don't change, and the file's others are added:
+    // the first into the primary account if that has no keys, the rest as new accounts.
+    private async Task<List<string>> WriteKeysAsync(BackupKeys keys)
+    {
+        // Each key's earlier value, so a failure part-way can put them all back.
+        var written = new List<(string Name, string? Previous)>();
+        async Task Write(string name, string? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            written.Add((name, await store.GetKeyAsync(name)));
+            await store.SetKeyAsync(name, value);
+        }
+
+        try
+        {
+            return await WriteAllAsync(keys, Write);
+        }
+        catch
+        {
+            foreach (var (name, previous) in Enumerable.Reverse(written))
+            {
+                try
+                {
+                    // A blank removes a key the phone didn't have before.
+                    await store.SetKeyAsync(name, previous ?? "");
+                }
+                catch (Exception)
+                {
+                    // Secure storage is failing; the rest are still put back where they can be.
+                }
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<List<string>> WriteAllAsync(BackupKeys keys, Func<string, string?, Task> write)
+    {
+        await write(SettingsStore.WeatherUndergroundKey, keys.WeatherUnderground);
+        await write(SettingsStore.WeatherApiKey, keys.WeatherApi);
+        await write(SettingsStore.AirNowKey, keys.AirNow);
+        await write(SettingsStore.MetNorwayUserAgent, keys.MetNorwayUserAgent);
+        await write(SettingsStore.PirateWeatherKey, keys.PirateWeather);
+        await write(SettingsStore.VisualCrossingKey, keys.VisualCrossing);
+        await write(SettingsStore.TomorrowIoKey, keys.TomorrowIo);
+
+        var known = SettingsStore.AmbientAccounts(store.Load());
+        var kept = known.Where(id => id != SettingsStore.PrimaryAmbientAccount).ToList();
+        var phoneKeys = new List<string>();
+        var primaryEmpty = true;
+        foreach (var account in known)
+        {
+            if (await store.GetAmbientKeysAsync(account) is { } saved)
+            {
+                phoneKeys.Add(saved.ApiKey);
+                primaryEmpty &= account != SettingsStore.PrimaryAmbientAccount;
+            }
+        }
+
+        foreach (var account in SettingsBackups.NewAmbientAccounts(phoneKeys, keys.Ambient))
+        {
+            var id = primaryEmpty ? SettingsStore.PrimaryAmbientAccount : Guid.NewGuid().ToString("N");
+            primaryEmpty = false;
+            await write(SettingsStore.AmbientApiKeyFor(id), account.ApiKey);
+            await write(SettingsStore.AmbientApplicationKeyFor(id), account.ApplicationKey);
+            if (id != SettingsStore.PrimaryAmbientAccount)
+            {
+                kept.Add(id);
+            }
+        }
+
+        return kept;
     }
 
     /// <summary>

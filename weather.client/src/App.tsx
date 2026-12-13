@@ -22,6 +22,7 @@ import { applyTheme, loadTheme, saveTheme, type Theme } from './theme';
 import { forecastDate, useRoute, type Route } from './useRoute';
 import { usePullRefresh, type PullState } from './usePullRefresh';
 import PullIndicator from './components/PullIndicator';
+import AppTabs from './components/AppTabs';
 import './App.css';
 
 // Leaflet is large, so it only loads when the radar page opens.
@@ -29,6 +30,7 @@ const RadarPage = lazy(() => import('./pages/RadarPage'));
 
 // Setup is only in the Android app, so the site's build leaves this out.
 const SetupPage = import.meta.env.MODE === 'app' ? lazy(() => import('./pages/SetupPage')) : null;
+const SettingsPage = import.meta.env.MODE === 'app' ? lazy(() => import('./pages/SettingsPage')) : null;
 
 const titles: Partial<Record<Route, string>> = {
     '/': 'Weather Station',
@@ -41,6 +43,7 @@ const titles: Partial<Record<Route, string>> = {
     '/terms': 'Terms of Use',
     '/privacy': 'Privacy Policy',
     '/setup': 'Setup',
+    '/settings': 'Settings',
 };
 
 const noPull: PullState = { distance: 0, refreshing: false };
@@ -177,7 +180,7 @@ function App() {
             <NavBar
                 route={route}
                 onNavigate={navigate}
-                settings={<SettingsPanel theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} onNavigate={navigate} />}
+                settings={<SettingsPanel theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} />}
             />
             {import.meta.env.MODE === 'app' && <PullIndicator {...pull} />}
             {route === '/' && <StationPage key={refreshKey} selected={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
@@ -193,7 +196,14 @@ function App() {
             {route === '/help' && <HelpPage onNavigate={navigate} />}
             {route === '/terms' && <TermsPage onNavigate={navigate} />}
             {route === '/privacy' && <PrivacyPage onNavigate={navigate} />}
-            <SiteFooter onNavigate={navigate} />
+            {SettingsPage && route === '/settings' &&
+                <Suspense fallback={null}>
+                    <SettingsPage theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} onNavigate={navigate} />
+                </Suspense>}
+            {/* The app's Terms and Privacy are under Settings, and its pages are in the tabs. */}
+            {import.meta.env.MODE === 'app'
+                ? <AppTabs route={route} onNavigate={navigate} />
+                : <SiteFooter onNavigate={navigate} />}
         </>
     );
 }

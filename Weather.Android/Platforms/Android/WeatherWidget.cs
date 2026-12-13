@@ -89,6 +89,9 @@ public sealed class WeatherWidget : AppWidgetProvider
     public static string Degrees(double fahrenheit, bool celsius) =>
         string.Create(CultureInfo.CurrentCulture, $"{Math.Round(celsius ? (fahrenheit - 32) * 5 / 9 : fahrenheit):0}°");
 
+    /// <summary>The temperature with its unit, such as 72°F, for notifications, where nothing else says which.</summary>
+    public static string DegreesWithUnit(double fahrenheit, bool celsius) => Degrees(fahrenheit, celsius) + (celsius ? "C" : "F");
+
     /// <summary>The client's sky icon keys, from <c>WeatherConditions</c>, as emoji.</summary>
     public static string SkyEmoji(string? icon) => icon switch
     {

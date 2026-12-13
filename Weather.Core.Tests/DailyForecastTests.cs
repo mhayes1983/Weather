@@ -732,3 +732,32 @@ public class DailyForecastTests
             Messages.Add(formatter(state, exception));
     }
 }
+
+public class RemainingSkyTests
+{
+    private static HourCode Hour(int hour, int code, bool isDay = true) => new($"2026-12-12T{hour:00}:00", code, isDay);
+
+    [Fact]
+    public void AnEveningAfterASunnyDayIsTheNightsSky()
+    {
+        // 6pm onwards: the sun is down and clouds come in.
+        var sky = OpenMeteoOutlook.RemainingSky([Hour(18, 3, false), Hour(19, 3, false), Hour(20, 0, false)]);
+
+        Assert.Equal(("Cloudy", "cloudy"), sky);
+    }
+
+    [Fact]
+    public void AClearNightShowsTheMoon() =>
+        Assert.Equal(("Clear", "clear-night"), OpenMeteoOutlook.RemainingSky([Hour(21, 0, false), Hour(22, 1, false), Hour(23, 0, false)]));
+
+    [Fact]
+    public void DaylightHoursWinWhileTheSunIsUp() =>
+        Assert.Equal(("Sunny", "clear"), OpenMeteoOutlook.RemainingSky([Hour(14, 0), Hour(15, 0), Hour(16, 3, false), Hour(17, 3, false), Hour(18, 3, false)]));
+
+    [Fact]
+    public void RainStillToComeWins() =>
+        Assert.Equal("Light Rain", OpenMeteoOutlook.RemainingSky([Hour(15, 0), Hour(16, 61, false)])!.Value.Conditions);
+
+    [Fact]
+    public void NothingLeftKeepsTheDay() => Assert.Null(OpenMeteoOutlook.RemainingSky([]));
+}

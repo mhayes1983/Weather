@@ -2,6 +2,8 @@ import { fetchAir, type AirForecastDay } from '../api/nearby';
 import { formatDate } from '../localTime';
 import { airPeak } from '../nearby';
 import { useNearby } from '../useNearby';
+import type { SortableLayout } from '../useSortableLayout';
+import SortablePanel from './SortablePanel';
 
 const refreshMs = 15 * 60 * 1000;
 
@@ -16,7 +18,7 @@ function forecastLabel(day: AirForecastDay) {
 }
 
 /** Outdoor air near the station, apart from any indoor sensor it has. Hidden when it can't be loaded. */
-function OutdoorAir({ station }: { station: string }) {
+function OutdoorAir({ station, layout }: { station: string; layout: SortableLayout }) {
     const report = useNearby(station, fetchAir, refreshMs);
     const current = report?.status === 'Ok' ? report.current : null;
 
@@ -27,8 +29,7 @@ function OutdoorAir({ station }: { station: string }) {
     const peak = airPeak(report.hours, current.aqi);
 
     return (
-        <section className="station-card air-card">
-            <h2>Outdoor air</h2>
+        <SortablePanel id="Outdoor air" className="station-card air-card" layout={layout} movable={false}>
             <p className="air-now">
                 <Dot category={current.category} />
                 <strong>{current.aqi}</strong> {current.categoryName}
@@ -56,7 +57,7 @@ function OutdoorAir({ station }: { station: string }) {
                 {/* With a key but no reading nearby, the daily forecast can still come from AirNow. */}
                 {report.forecast.length > 0 && current.modelled && <> Daily forecast from <a href="https://www.airnow.gov/">AirNow</a>.</>}
             </p>
-        </section>
+        </SortablePanel>
     );
 }
 

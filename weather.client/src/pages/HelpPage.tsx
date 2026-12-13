@@ -238,7 +238,9 @@ function HelpPage({ onNavigate }: HelpPageProps) {
 
             <h2>Android app</h2>
             <p>
-                The app works like this site, using your own keys. Setup asks for a ZIP code, then optional Weather Underground,
+                The app works like this site, using your own keys. Its pages are in the bar along the bottom: Station, Daily,
+                Maps, Temps (the Temperature Forecast) and Storm. The gear at the top opens Settings, which also has Help,
+                the Terms and the Privacy Policy. Setup asks for a ZIP code, then optional Weather Underground,
                 Ambient Weather, WeatherAPI.com and AirNow keys, keys for more forecasts (MET Norway, Pirate Weather, Visual Crossing
                 and Tomorrow.io), and which stations to include. You can add keys for more than one Ambient
                 Weather account, then <strong>Find my stations</strong> lists every station on them to name, give a ZIP code, show or
@@ -247,7 +249,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             </p>
             <p>
                 The app's home screen widget shows your default station's temperature, sky, today's high and low and the time
-                of the reading, and opens the app when tapped. The <strong>Phone</strong> section of Settings has three more,
+                of the reading, and opens the app when tapped. The <strong>Notifications</strong> section of Settings has three more,
                 all for your default station: <strong>Alert notifications</strong> tells you of each new National Weather
                 Service alert once, <strong>Temperature in status bar</strong> keeps the temperature in the status bar, and{' '}
                 <strong>Morning summary</strong> sends today's forecast and alerts around a time you choose. The widget,
@@ -257,9 +259,10 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             </p>
             <p>
                 <strong>Use my location</strong> in setup fills in your ZIP code from your approximate location. In
-                the <strong>Phone</strong> section, <strong>Export settings</strong> saves your stations, names, layouts,
-                storm towns and settings to a file in Downloads (Android 10 and later), without keys, and <strong>Import settings</strong> reads one
-                back, on this phone or another. On Android 12 and later, the Auto theme uses your wallpaper's colours.
+                the <strong>Backup</strong> section of Settings, <strong>Export settings</strong> saves your stations, names, layouts,
+                storm towns, settings and keys to a file in Downloads (Android 10 and later), encrypted with a password
+                you choose, and <strong>Import settings</strong> reads one back with that password, on this phone or
+                another. The password isn't kept anywhere, so a forgotten one can't be recovered. On Android 12 and later, the Auto theme uses your wallpaper's colours.
             </p>
             <p>
                 In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings

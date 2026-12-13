@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const fixedRoutes = ['/alerts', '/forecast', '/storm', '/storm/hourly', '/radar', '/daily', '/help', '/terms', '/privacy', '/setup'] as const;
+const fixedRoutes = ['/alerts', '/forecast', '/storm', '/storm/hourly', '/radar', '/daily', '/help', '/terms', '/privacy', '/setup', '/settings'] as const;
 
 export type Route = '/' | (typeof fixedRoutes)[number] | `/daily/${string}`;
 
@@ -16,8 +16,8 @@ function currentRoute(): Route {
     const path = window.location.pathname;
     const fixed = fixedRoutes.find(route => route === path);
 
-    // Setup only exists in the Android app.
-    if (fixed && (fixed !== '/setup' || import.meta.env.MODE === 'app')) {
+    // Setup and the Settings page only exist in the Android app.
+    if (fixed && ((fixed !== '/setup' && fixed !== '/settings') || import.meta.env.MODE === 'app')) {
         return fixed;
     }
 

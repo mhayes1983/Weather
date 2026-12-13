@@ -10,7 +10,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
         <main className="prose">
             <header>
                 <h1>Privacy Policy</h1>
-                <p className="location">Effective December 12, 2026</p>
+                <p className="location">Effective December 13, 2026</p>
             </header>
 
             <p>
@@ -96,8 +96,10 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                     geocoder, which may send it to Google, turns it into a ZIP code. Only the ZIP code is kept.
                 </li>
                 <li>
-                    <strong>Export settings</strong> writes your choices, without keys, to a file in your Downloads folder.
-                    It stays on your phone unless you share it. <strong>Import settings</strong> only reads the file you pick.
+                    <strong>Export settings</strong> writes your choices and keys to a file in your Downloads folder,
+                    encrypted with a password you choose (AES-256). The password isn't stored, on the phone or anywhere else,
+                    and without it the file can't be read.
+                    The file stays on your phone unless you share it. <strong>Import settings</strong> only reads the file you pick.
                 </li>
                 <li>Uninstalling the app removes all of this, apart from any settings file you exported. You can also remove your keys from Data &amp; keys in Settings.</li>
             </ul>

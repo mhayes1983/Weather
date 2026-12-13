@@ -244,11 +244,29 @@ public sealed class DailyForecastService(
 
     private DateOnly Today(Outlook forecast) => DateOnly.FromDateTime(LocalNow(forecast).DateTime);
 
-    // Cached forecasts can outlive midnight, so days that have passed are dropped here.
+    // Cached forecasts can outlive midnight, so days that have passed are dropped here. Today's sky is worked out
+    // here too, from the hours still to come, so a sunny afternoon doesn't label a cloudy evening.
     private List<ForecastDay> RemainingDays(Outlook forecast)
     {
         var today = Today(forecast);
-        return forecast.Days.Where(day => day.Date >= today).ToList();
+        var currentHour = LocalNow(forecast).ToString("yyyy-MM-ddTHH", CultureInfo.InvariantCulture);
+        return forecast.Days
+            .Where(day => day.Date >= today)
+            .Select(day =>
+            {
+                if (day.Date != today || forecast.Codes?.GetValueOrDefault(today) is not { } codes)
+                {
+                    return day;
+                }
+
+                var remaining = codes
+                    .Where(hour => string.CompareOrdinal(hour.Time, 0, currentHour, 0, currentHour.Length) >= 0)
+                    .ToList();
+                return OpenMeteoOutlook.RemainingSky(remaining) is { } sky
+                    ? day with { Conditions = sky.Conditions, Icon = sky.Icon }
+                    : day;
+            })
+            .ToList();
     }
 
     // Today only lists the current hour onwards.
