@@ -79,7 +79,7 @@ public static class MorningSummary
         var open = context.PackageManager!.GetLaunchIntentForPackage(context.PackageName!)!;
         var tap = PendingIntent.GetActivity(context, NotificationId, open, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
         var notification = new NotificationCompat.Builder(context, ChannelId)
-            .SetSmallIcon(Resource.Drawable.ic_stat_weather)!
+            .SetSmallIcon(Resource.Drawable.ic_stat_morning)!
             .SetContentTitle(title)!
             .SetContentText(text)!
             .SetStyle(new NotificationCompat.BigTextStyle().BigText(text))!

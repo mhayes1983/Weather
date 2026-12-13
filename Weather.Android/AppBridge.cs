@@ -143,13 +143,19 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     }
 
     /// <summary>
-    /// Saves the client's choices (sent as JSON), setup without keys, and the phone settings to a file in Downloads.
+    /// Saves the client's choices (sent as JSON), setup without keys, and the phone settings to a file in Downloads,
+    /// encrypted with the password the person chose. The password is never kept.
     /// </summary>
-    public async Task<string> ExportSettings(string browserJson)
+    public async Task<string> ExportSettings(string browserJson, string password)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(29))
         {
             return JsonSerializer.Serialize(new ExportResult(false, null, "Exporting settings needs Android 10 or later."), AppJson.Default.ExportResult);
+        }
+
+        if (SettingsCrypto.PasswordProblem(password) is { } passwordProblem)
+        {
+            return JsonSerializer.Serialize(new ExportResult(false, null, passwordProblem), AppJson.Default.ExportResult);
         }
 
         ExportResult result;
@@ -167,7 +173,10 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
                 new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
-            var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup));
+            // Deriving the key takes about a second, so it stays off the UI thread.
+            var json = JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup);
+            var encrypted = await Task.Run(() => SettingsCrypto.Encrypt(json, password));
+            var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, encrypted);
             result = new ExportResult(true, saved, null);
         }
         catch (Exception exception) when (exception is IOException or JsonException or Java.Lang.Exception)
@@ -179,16 +188,17 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     }
 
     /// <summary>
-    /// Reads a settings file the person picks. Every part is checked, and the ZIP code looked up, before anything is
-    /// written. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// Reads a settings file the person picks, decrypted with the password they give (a file from before
+    /// encryption needs none). Every part is checked, and the ZIP code looked up, before anything is written. A wrong
+    /// password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
     /// </summary>
-    public async Task<string> ImportSettings()
+    public async Task<string> ImportSettings(string password)
     {
-        var result = await ImportAsync();
+        var result = await ImportAsync(password);
         return JsonSerializer.Serialize(result, AppJson.Default.ImportResult);
     }
 
-    private async Task<ImportResult> ImportAsync()
+    private async Task<ImportResult> ImportAsync(string password)
     {
         const string unreadable = "That settings file couldn't be read.";
         SettingsBackup? backup;
@@ -202,14 +212,21 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
             await using var stream = await file.OpenReadAsync();
             using var reader = new StreamReader(stream);
-            var buffer = new char[SettingsBackups.MaxCharacters + 1];
+            var buffer = new char[SettingsCrypto.MaxFileCharacters + 1];
             var read = await reader.ReadBlockAsync(buffer);
-            if (read > SettingsBackups.MaxCharacters)
+            if (read > SettingsCrypto.MaxFileCharacters)
             {
                 return new ImportResult(false, unreadable, null);
             }
 
-            backup = JsonSerializer.Deserialize(new string(buffer, 0, read), AppJson.Default.SettingsBackup);
+            var text = new string(buffer, 0, read);
+            var (json, decryptProblem) = await Task.Run(() => SettingsCrypto.Decrypt(text, password));
+            if (json is null || json.Length > SettingsBackups.MaxCharacters)
+            {
+                return new ImportResult(false, decryptProblem ?? unreadable, null);
+            }
+
+            backup = JsonSerializer.Deserialize(json, AppJson.Default.SettingsBackup);
         }
         catch (Exception exception) when (exception is JsonException or IOException or NotSupportedException or Java.Lang.Exception)
         {

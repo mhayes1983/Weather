@@ -137,13 +137,23 @@
     margin-top: 12px;
 }
 
-.settings-phone input[type="time"] {
+.settings-phone input[type="time"],
+.settings-phone input[type="password"] {
     font: inherit;
     color: var(--text-strong);
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
     padding: 2px 4px;
+}
+
+.settings-password {
+    margin-top: 12px;
+}
+
+.settings-password input[type="password"] {
+    width: 9rem;
+    padding: 4px 6px;
 }
 
 .settings-note {
@@ -153,21 +163,12 @@
     color: var(--text);
 }
 
-/* The Android app's version, under Data & keys. */
+/* The Android app's version, under About on the Settings page. */
 .settings-version {
     margin: 8px 0 0;
     padding: 0 2px;
     font-size: 0.8rem;
     color: var(--text);
-}
-
-/* Data & keys, matching the menu's page links. */
-.settings-panel > a {
-    display: block;
-    margin-top: 12px;
-    padding: 4px 2px;
-    color: var(--text);
-    text-decoration: none;
 }
 
 .setup-field {
@@ -2345,4 +2346,96 @@ a.daily-row:focus-visible {
 
 .aurora-line {
     margin-top: 10px;
+}
+
+/* The Android app: a bottom bar for the pages and a Settings page behind the gear, in place of the menu. */
+.app-bar {
+    justify-content: space-between;
+}
+
+.app-bar .nav-name {
+    display: block;
+}
+
+.app-settings-button {
+    display: block;
+    border-radius: 50%;
+}
+
+.app-settings-button[aria-current='page'] {
+    background: var(--bg);
+}
+
+body:has(.app-tabs) {
+    /* Room for the tab bar, so the last of a page isn't hidden under it. */
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+.app-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+}
+
+.app-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0 4px;
+    font-size: 0.75rem;
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 16px;
+}
+
+.app-tabs a[aria-current='page'] {
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.app-tabs a[aria-current='page'] .icon {
+    color: var(--accent, var(--text-strong));
+}
+
+.settings-page {
+    max-width: 32rem;
+    margin: 0 auto;
+}
+
+.settings-page h1 {
+    margin: 0 0 8px;
+}
+
+.settings-page .settings-phone {
+    margin: 0 0 16px;
+    padding: 8px 14px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.settings-page .settings-phone legend {
+    padding: 0 4px;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.settings-page .settings-note {
+    max-width: none;
+}
+
+.settings-link {
+    display: block;
+    padding: 8px 2px;
+    color: var(--text-strong);
+    text-decoration: none;
+}
+
+.settings-link + .settings-link {
+    border-top: 1px solid var(--border);
 }

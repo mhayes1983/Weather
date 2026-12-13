@@ -6,10 +6,18 @@ using Weather.Core.Sources;
 
 namespace Weather.Core.DailyForecast;
 
+/// <summary>
+/// <paramref name="Codes"/> holds each hour's weather code by local date, so today's sky can be worked out from the
+/// hours still to come when a request is made, rather than from the whole day when the forecast was fetched.
+/// </summary>
 public sealed record Outlook(
     string TimeZoneId,
     IReadOnlyList<ForecastDay> Days,
-    IReadOnlyDictionary<DateOnly, IReadOnlyList<ForecastHour>> Hours);
+    IReadOnlyDictionary<DateOnly, IReadOnlyList<ForecastHour>> Hours,
+    IReadOnlyDictionary<DateOnly, IReadOnlyList<HourCode>>? Codes = null);
+
+/// <summary>An hour's WMO code, with its local time as text (yyyy-MM-ddTHH:mm) and whether it's daylight.</summary>
+public sealed record HourCode(string Time, int Code, bool IsDay);
 
 public sealed class OpenMeteoOutlook(IHttpClientFactory httpClientFactory, IOptions<WeatherOptions> options)
 {
@@ -42,7 +50,60 @@ public sealed class OpenMeteoOutlook(IHttpClientFactory httpClientFactory, IOpti
 
         var hourly = root.GetProperty("hourly");
         var hours = ReadHours(hourly, clock);
-        return new Outlook(timeZoneId, ReadDays(root.GetProperty("daily"), hours, ReadDaylightCodes(hourly, clock), clock), hours);
+        return new Outlook(timeZoneId, ReadDays(root.GetProperty("daily"), hours, ReadDaylightCodes(hourly, clock), clock), hours, ReadCodes(hourly, clock));
+    }
+
+    private static Dictionary<DateOnly, IReadOnlyList<HourCode>> ReadCodes(JsonElement hourly, LocalClock clock)
+    {
+        var times = hourly.GetProperty("time");
+        var codes = new Dictionary<DateOnly, List<HourCode>>();
+        for (var i = 0; i < times.GetArrayLength(); i++)
+        {
+            if (WholeNumber(hourly, "weather_code", i) is not int code)
+            {
+                continue;
+            }
+
+            var time = clock.Correct(times[i].GetString())!;
+            var date = DateOnly.ParseExact(time[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (!codes.TryGetValue(date, out var list))
+            {
+                codes[date] = list = [];
+            }
+
+            list.Add(new HourCode(time, code, WholeNumber(hourly, "is_day", i) != 0));
+        }
+
+        return codes.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<HourCode>)pair.Value);
+    }
+
+    /// <summary>
+    /// The sky for the rest of a day, from its remaining hours, by the same rules as a whole day: the worst hour if
+    /// any brings fog, rain, snow or storms, otherwise the most common daylight hour, ties going to the cloudier.
+    /// After sunset the night hours are used, so the label and icon are the night's ("Clear", a moon). Null when
+    /// no hours remain.
+    /// </summary>
+    public static (string Conditions, string Icon)? RemainingSky(IReadOnlyCollection<HourCode> remaining)
+    {
+        if (remaining.Count == 0)
+        {
+            return null;
+        }
+
+        var daylight = remaining.Where(hour => hour.IsDay).ToList();
+        var worst = remaining.Max(hour => hour.Code);
+        if (worst > LastDryCode)
+        {
+            return WeatherConditions.Describe(worst, daylight.Count > 0);
+        }
+
+        var pool = daylight.Count > 0 ? daylight : [.. remaining];
+        var typical = pool
+            .GroupBy(hour => hour.Code)
+            .OrderByDescending(group => group.Count())
+            .ThenByDescending(group => group.Key)
+            .First().Key;
+        return WeatherConditions.Describe(typical, daylight.Count > 0);
     }
 
     private static Dictionary<DateOnly, List<int>> ReadDaylightCodes(JsonElement hourly, LocalClock clock)

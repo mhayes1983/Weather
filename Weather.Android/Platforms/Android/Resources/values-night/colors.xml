@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The accent for Android's own dialogs, readable on dark ones (the site's dark first chart colour). MAUI's default purple was hard to read on dialogs such as the WebView's date picker, whose buttons use these. -->
+<resources>
+    <color name="colorPrimary">#FF7CC7F2</color>
+    <color name="colorAccent">#FF7CC7F2</color>
+</resources>

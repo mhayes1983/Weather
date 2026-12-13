@@ -120,14 +120,15 @@ export async function getLocationZip() {
 }
 
 /** Saves this app's choices, setup without keys and the phone settings to a file in Downloads. */
-export async function exportSettings(browser: Record<string, string>) {
-    const result = await window.HybridWebView.InvokeDotNet('ExportSettings', [JSON.stringify(browser)]);
+/** The file is encrypted with the password, which goes no further than the phone and isn't kept. */
+export async function exportSettings(browser: Record<string, string>, password: string) {
+    const result = await window.HybridWebView.InvokeDotNet('ExportSettings', [JSON.stringify(browser), password]);
     return JSON.parse(result as string) as { ok: boolean; fileName: string | null; error: string | null };
 }
 
 /** Not ok without an error means the pick was cancelled. The browser part is checked again before it's written. */
-export async function importSettings() {
-    const result = await window.HybridWebView.InvokeDotNet('ImportSettings');
+export async function importSettings(password: string) {
+    const result = await window.HybridWebView.InvokeDotNet('ImportSettings', [password]);
     return JSON.parse(result as string) as { ok: boolean; error: string | null; browser: unknown };
 }
 
