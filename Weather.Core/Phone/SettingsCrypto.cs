@@ -28,24 +28,14 @@ public static class SettingsCrypto
 
     public const string WrongPassword = "The password is wrong, or the file has been changed.";
 
+    public const string NotEncrypted = "That settings file has no password. Export it again from the app, then import the new file.";
+
+    private const string Unreadable = "That settings file couldn't be read.";
+
     public static string? PasswordProblem(string? password) =>
         password is null || password.Length < MinPasswordLength
             ? $"Use a password of at least {MinPasswordLength} characters."
             : null;
-
-    /// <summary>Whether a file is in the encrypted format, whatever is inside it.</summary>
-    public static bool IsEncrypted(string file)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(file);
-            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("encrypted", out _);
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
 
     public static string Encrypt(string json, string password, int iterations = Iterations)
     {
@@ -67,8 +57,9 @@ public static class SettingsCrypto
     }
 
     /// <summary>
-    /// The settings JSON inside a file. A file from before encryption (version 1) is returned as it is, so it can still
-    /// be imported. Null with a reason when it can't be opened.
+    /// The settings JSON inside a file, or null with a reason when it can't be opened. It never throws, whatever the
+    /// file holds. Every file is encrypted: the plain files saved while encryption was being built were only ever
+    /// test files, so they're refused rather than imported without a password.
     /// </summary>
     public static (string? Json, string? Problem) Decrypt(string file, string? password)
     {
@@ -76,17 +67,24 @@ public static class SettingsCrypto
         try
         {
             using var document = JsonDocument.Parse(file);
-            if (document.RootElement.ValueKind != JsonValueKind.Object
-                || !document.RootElement.TryGetProperty("encrypted", out _))
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
-                return (file, null);
+                return (null, "That isn't a Personal Weather settings file.");
+            }
+
+            if (!document.RootElement.TryGetProperty("encrypted", out _))
+            {
+                return (null, document.RootElement.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.String
+                    && app.GetString() == SettingsBackups.AppName
+                        ? NotEncrypted
+                        : "That isn't a Personal Weather settings file.");
             }
 
             envelope = document.RootElement.Deserialize(SettingsCryptoJson.Default.EncryptedSettings);
         }
         catch (JsonException)
         {
-            return (null, "That settings file couldn't be read.");
+            return (null, Unreadable);
         }
 
         if (envelope is not { App: SettingsBackups.AppName, Encrypted: { } payload })
@@ -94,9 +92,16 @@ public static class SettingsCrypto
             return (null, "That isn't a Personal Weather settings file.");
         }
 
-        if (envelope.Version != Version || payload.Kdf != "PBKDF2-SHA256" || payload.Cipher != "AES-256-GCM")
+        if (envelope.Version > Version)
         {
             return (null, "That settings file is from a newer version of the app. Update the app, then import it again.");
+        }
+
+        // A missing part deserializes as null, so each is checked before it's decoded.
+        if (envelope.Version != Version || payload.Kdf != "PBKDF2-SHA256" || payload.Cipher != "AES-256-GCM"
+            || payload.Salt is null || payload.Nonce is null || payload.Tag is null || payload.Data is null)
+        {
+            return (null, Unreadable);
         }
 
         if (PasswordProblem(password) is { } passwordProblem)
@@ -113,7 +118,7 @@ public static class SettingsCrypto
             if (payload.Iterations is < 1 or > MaxIterations || salt.Length != SaltBytes
                 || nonce.Length != AesGcm.NonceByteSizes.MaxSize || tag.Length != AesGcm.TagByteSizes.MaxSize)
             {
-                return (null, "That settings file couldn't be read.");
+                return (null, Unreadable);
             }
 
             var plain = new byte[cipher.Length];
@@ -123,7 +128,7 @@ public static class SettingsCrypto
         }
         catch (FormatException)
         {
-            return (null, "That settings file couldn't be read.");
+            return (null, Unreadable);
         }
         catch (AuthenticationTagMismatchException)
         {

@@ -1,6 +1,6 @@
 /**
- * The app's settings export: every choice this app saves in localStorage. The phone adds setup (without keys) and
- * its notification settings. Only the app uses it.
+ * The app's settings export: every choice this app saves in localStorage. The phone adds setup, its notification
+ * settings and the keys, which it reads itself, so they never come through here. Only the app uses it.
  */
 export const backupKeys = [
     'theme',

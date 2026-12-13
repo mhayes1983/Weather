@@ -23,6 +23,30 @@ public class SettingsCryptoTests
         Assert.Equal((null, SettingsCrypto.WrongPassword), SettingsCrypto.Decrypt(Encrypt(), "wrong horse"));
 
     [Theory]
+    [InlineData("salt")]
+    [InlineData("nonce")]
+    [InlineData("tag")]
+    [InlineData("data")]
+    [InlineData("kdf")]
+    [InlineData("cipher")]
+    public void AMissingPartIsUnreadableNotAnException(string field)
+    {
+        var file = JsonNode.Parse(Encrypt())!;
+        file["encrypted"]!.AsObject().Remove(field);
+
+        Assert.Equal((null, "That settings file couldn't be read."), SettingsCrypto.Decrypt(file.ToJsonString(), "correct horse"));
+    }
+
+    [Theory]
+    [InlineData("""{"app":"personal-weather","version":2,"encrypted":null}""")]
+    [InlineData("""{"app":"personal-weather","version":2,"encrypted":{"kdf":"PBKDF2-SHA256","cipher":"AES-256-GCM","iterations":1000}}""")]
+    [InlineData("""{"app":"personal-weather","version":2,"encrypted":{"salt":5}}""")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    public void DamagedFilesNeverThrow(string file) =>
+        Assert.Null(SettingsCrypto.Decrypt(file, "correct horse").Json);
+
+    [Theory]
     [InlineData("data")]
     [InlineData("salt")]
     [InlineData("iterations")]
@@ -57,8 +81,12 @@ public class SettingsCryptoTests
     }
 
     [Fact]
-    public void AnOlderPlainFileStillOpens() =>
-        Assert.Equal(("""{"app":"personal-weather","version":1}""", null), SettingsCrypto.Decrypt("""{"app":"personal-weather","version":1}""", null));
+    public void APlainFileIsRefused() =>
+        Assert.Equal((null, SettingsCrypto.NotEncrypted), SettingsCrypto.Decrypt("""{"app":"personal-weather","version":1}""", "correct horse"));
+
+    [Fact]
+    public void AnotherFileIsNotOurs() =>
+        Assert.Equal((null, "That isn't a Personal Weather settings file."), SettingsCrypto.Decrypt("""{"name":"something else"}""", "correct horse"));
 
     [Fact]
     public void ANewerFileSaysSo()

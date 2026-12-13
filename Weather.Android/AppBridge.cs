@@ -190,9 +190,8 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     }
 
     /// <summary>
-    /// Reads a settings file the person picks, decrypted with the password they give (a file from before
-    /// encryption needs none). Every part is checked, and the ZIP code looked up, before anything is written. A wrong
-    /// password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// Reads a settings file the person picks, decrypted with the password they give. Every part is checked, and the
+    /// ZIP code looked up, before anything is written. A wrong password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
     /// </summary>
     public async Task<string> ImportSettings(string password)
     {
@@ -204,7 +203,6 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     {
         const string unreadable = "That settings file couldn't be read.";
         SettingsBackup? backup;
-        bool encrypted;
         try
         {
             var file = await MainThread.InvokeOnMainThreadAsync(() => FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Choose a settings file" }));
@@ -223,7 +221,6 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             }
 
             var text = new string(buffer, 0, read);
-            encrypted = SettingsCrypto.IsEncrypted(text);
             var (json, decryptProblem) = await Task.Run(() => SettingsCrypto.Decrypt(text, password));
             if (json is null || json.Length > SettingsBackups.MaxCharacters)
             {
@@ -237,7 +234,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             return new ImportResult(false, unreadable, null);
         }
 
-        if (SettingsBackups.Problem(backup, encrypted) is { } problem)
+        if (SettingsBackups.Problem(backup) is { } problem)
         {
             return new ImportResult(false, problem, null);
         }
@@ -259,12 +256,27 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             }
         }
 
+        // Extra Ambient Weather accounts are listed in the settings, so keys need settings to be saved with: the
+        // file's setup or this phone's own.
+        if (backup.Keys is not null && backup.Setup is null && store.Load() is null)
+        {
+            return new ImportResult(false, "That file has keys but no setup. Finish setup on this phone, then import it again.", null);
+        }
+
         // Everything has been checked, so from here it's written. The file's keys win, a key it doesn't have stays,
-        // and its Ambient Weather accounts are added to this phone's.
+        // and its Ambient Weather accounts are added to this phone's. If secure storage fails part-way, the keys
+        // already written are put back and nothing else is changed.
         var accountIds = store.Load()?.AmbientAccountIds;
         if (backup.Keys is { } keys)
         {
-            accountIds = await WriteKeysAsync(keys);
+            try
+            {
+                accountIds = await WriteKeysAsync(keys);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return new ImportResult(false, "Your keys couldn't be saved on this phone, so nothing was imported.", null);
+            }
         }
 
         if (backup.Setup is { } imported && location is not null)
@@ -332,13 +344,51 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
     // the first into the primary account if that has no keys, the rest as new accounts.
     private async Task<List<string>> WriteKeysAsync(BackupKeys keys)
     {
-        await store.SetKeyAsync(SettingsStore.WeatherUndergroundKey, keys.WeatherUnderground);
-        await store.SetKeyAsync(SettingsStore.WeatherApiKey, keys.WeatherApi);
-        await store.SetKeyAsync(SettingsStore.AirNowKey, keys.AirNow);
-        await store.SetKeyAsync(SettingsStore.MetNorwayUserAgent, keys.MetNorwayUserAgent);
-        await store.SetKeyAsync(SettingsStore.PirateWeatherKey, keys.PirateWeather);
-        await store.SetKeyAsync(SettingsStore.VisualCrossingKey, keys.VisualCrossing);
-        await store.SetKeyAsync(SettingsStore.TomorrowIoKey, keys.TomorrowIo);
+        // Each key's earlier value, so a failure part-way can put them all back.
+        var written = new List<(string Name, string? Previous)>();
+        async Task Write(string name, string? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            written.Add((name, await store.GetKeyAsync(name)));
+            await store.SetKeyAsync(name, value);
+        }
+
+        try
+        {
+            return await WriteAllAsync(keys, Write);
+        }
+        catch
+        {
+            foreach (var (name, previous) in Enumerable.Reverse(written))
+            {
+                try
+                {
+                    // A blank removes a key the phone didn't have before.
+                    await store.SetKeyAsync(name, previous ?? "");
+                }
+                catch (Exception)
+                {
+                    // Secure storage is failing; the rest are still put back where they can be.
+                }
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<List<string>> WriteAllAsync(BackupKeys keys, Func<string, string?, Task> write)
+    {
+        await write(SettingsStore.WeatherUndergroundKey, keys.WeatherUnderground);
+        await write(SettingsStore.WeatherApiKey, keys.WeatherApi);
+        await write(SettingsStore.AirNowKey, keys.AirNow);
+        await write(SettingsStore.MetNorwayUserAgent, keys.MetNorwayUserAgent);
+        await write(SettingsStore.PirateWeatherKey, keys.PirateWeather);
+        await write(SettingsStore.VisualCrossingKey, keys.VisualCrossing);
+        await write(SettingsStore.TomorrowIoKey, keys.TomorrowIo);
 
         var known = SettingsStore.AmbientAccounts(store.Load());
         var kept = known.Where(id => id != SettingsStore.PrimaryAmbientAccount).ToList();
@@ -357,8 +407,8 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         {
             var id = primaryEmpty ? SettingsStore.PrimaryAmbientAccount : Guid.NewGuid().ToString("N");
             primaryEmpty = false;
-            await store.SetKeyAsync(SettingsStore.AmbientApiKeyFor(id), account.ApiKey);
-            await store.SetKeyAsync(SettingsStore.AmbientApplicationKeyFor(id), account.ApplicationKey);
+            await write(SettingsStore.AmbientApiKeyFor(id), account.ApiKey);
+            await write(SettingsStore.AmbientApplicationKeyFor(id), account.ApplicationKey);
             if (id != SettingsStore.PrimaryAmbientAccount)
             {
                 kept.Add(id);

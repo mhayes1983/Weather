@@ -81,14 +81,7 @@ public class SettingsBackupTests
     private static BackupKeys Keys() => new("wu", null, null, "weather-table/1.0 someone@example.com", null, null, null, [new("api-1", "app-1")]);
 
     [Fact]
-    public void AcceptsKeysInAnEncryptedFile() => Assert.Null(SettingsBackups.Problem(Valid() with { Keys = Keys() }));
-
-    [Fact]
-    public void RefusesKeysInAPlainFile() =>
-        Assert.Equal("That settings file couldn't be read.", SettingsBackups.Problem(Valid() with { Keys = Keys() }, encrypted: false));
-
-    [Fact]
-    public void APlainFileWithoutKeysIsFine() => Assert.Null(SettingsBackups.Problem(Valid(), encrypted: false));
+    public void AcceptsKeys() => Assert.Null(SettingsBackups.Problem(Valid() with { Keys = Keys() }));
 
     public static TheoryData<string, BackupKeys> DamagedKeys => new()
     {

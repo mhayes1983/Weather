@@ -70,10 +70,10 @@ public static class SettingsBackups
 
     /// <summary>
     /// Why a file can't be imported, or null when every part of it is well formed, including everything the client
-    /// will check again, so an import is never half applied. Nothing is written before this. Keys are refused from a
-    /// file that wasn't encrypted, since this app never writes one.
+    /// will check again, so an import is never half applied. Nothing is written before this. It's only given what
+    /// <see cref="SettingsCrypto.Decrypt"/> opened, so every file it sees was encrypted.
     /// </summary>
-    public static string? Problem(SettingsBackup? backup, bool encrypted = true)
+    public static string? Problem(SettingsBackup? backup)
     {
         if (backup is null || backup.App != AppName || backup.Browser is null)
         {
@@ -95,7 +95,7 @@ public static class SettingsBackups
             return Unreadable;
         }
 
-        if (backup.Keys is { } keys && (!encrypted || !IsWellFormed(keys)))
+        if (backup.Keys is { } keys && !IsWellFormed(keys))
         {
             return Unreadable;
         }
