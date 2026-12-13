@@ -9,6 +9,15 @@ export const navLinks: { route: Route; label: string }[] = [
     { route: '/help', label: 'Help' },
 ];
 
+/** The app's bottom tabs: the pages, with short labels and icons. Help is under Settings. */
+export const appTabs: { route: Route; label: string }[] = [
+    { route: '/', label: 'Station' },
+    { route: '/daily', label: 'Daily' },
+    { route: '/radar', label: 'Maps' },
+    { route: '/forecast', label: 'Temps' },
+    { route: '/storm', label: 'Storm' },
+];
+
 export const legalLinks: { route: Route; label: string }[] = [
     { route: '/terms', label: 'Terms of Use' },
     { route: '/privacy', label: 'Privacy Policy' },

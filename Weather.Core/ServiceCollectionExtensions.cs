@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.Api;
@@ -9,6 +10,7 @@ using Weather.Core.Climate;
 using Weather.Core.DailyForecast;
 using Weather.Core.Locations;
 using Weather.Core.Models;
+using Weather.Core.Nearby;
 using Weather.Core.Snow;
 using Weather.Core.Sources;
 using Weather.Core.Station;
@@ -29,6 +31,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AmbientCatalog>();
         AddHomeStation(services, configuration.Get<WeatherOptions>() ?? new WeatherOptions());
         services.AddSingleton<StationDirectory>();
+        services.AddSingleton<LookupLimiter>();
         services.AddSingleton<StationLookup>();
         services.AddSingleton<StationService>();
         services.AddSingleton<StationLocator>();
@@ -41,6 +44,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<UsnoMoon>();
         services.AddSingleton<SolsticeDaylight>();
         services.AddSingleton<DailyForecastService>();
+        services.AddSingleton(new AccuracyModels(OpenMeteoModels));
+        services.AddSingleton<AccuracyService>();
+        services.AddSingleton<StationPlaces>();
+        services.AddSingleton<NowcastService>();
+        services.AddSingleton<AirQualityService>();
+        services.AddSingleton<AuroraService>();
+        services.AddSingleton<RiverService>();
         services.AddSingleton<AcisAlmanac>();
         services.AddSingleton<NoaaTides>();
         services.AddSingleton<AlmanacService>();
@@ -85,11 +95,21 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IForecastSource, WeatherUndergroundSource>();
         services.AddSingleton<IForecastSource, NwsSource>();
 
+        // Services read once per location for both pages: a temperature column and a storm row each.
+        AddStepProvider<MetNorwayProvider>(services);
+        AddStepProvider<PirateWeatherProvider>(services);
+        AddStepProvider<VisualCrossingProvider>(services);
+        AddStepProvider<TomorrowIoProvider>(services);
+
         // Snow Forecast rows, in this order. NewsCenter Maine, WMTW and WGME publish snow only as maps,
         // so the page has manual rows for them instead.
         services.AddSingleton<ISnowSource, NwsSnowSource>();
         services.AddSingleton<ISnowSource, WeatherUndergroundSnowSource>();
         services.AddSingleton<ISnowSource, WeatherApiSnowSource>();
+        AddStepSnow<MetNorwayProvider>(services);
+        AddStepSnow<PirateWeatherProvider>(services);
+        AddStepSnow<VisualCrossingProvider>(services);
+        AddStepSnow<TomorrowIoProvider>(services);
         foreach (var (column, model) in OpenMeteoModels)
         {
             AddOpenMeteoSnow(services, column, model, forecastModels);
@@ -99,6 +119,19 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    private static void AddStepProvider<TProvider>(IServiceCollection services)
+        where TProvider : class, IStepProvider
+    {
+        services.AddSingleton<TProvider>();
+        services.AddSingleton<IForecastSource>(provider =>
+            new StepTemperatureSource(provider.GetRequiredService<TProvider>(), provider.GetRequiredService<TimeProvider>()));
+    }
+
+    private static void AddStepSnow<TProvider>(IServiceCollection services)
+        where TProvider : class, IStepProvider =>
+        services.AddSingleton<ISnowSource>(provider =>
+            new StepSnowSource(provider.GetRequiredService<TProvider>(), provider.GetRequiredService<TimeProvider>()));
 
     private const string WeatherNextModel = "google_weathernext2_ensemble_mean";
 

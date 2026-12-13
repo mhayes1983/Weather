@@ -105,3 +105,26 @@ test('the pressure trend shows its change over three hours', () => {
     assert.deepEqual(row(-0.08, 'FallingRapidly'), ['3-hour trend', 'Falling rapidly, −0.08 inHg']);
     assert.deepEqual(row(0, 'Steady'), ['3-hour trend', 'Steady']);
 });
+
+test('derived readings join the temperature and atmosphere cards', () => {
+    const derived = { wetBulbF: 44.5, cloudBaseFt: 4500, heatingDegreeDays: 15, coolingDegreeDays: 0, growingDegreeDays: null };
+    const cards = stationCards({ ...bare, dewPointF: 30 }, 'F', null, 'Last24Hours', derived);
+    const rows = Object.fromEntries(cards.map(card => [card.title, card.rows]));
+
+    assert.deepEqual(rows['Temperature'], [['Wet bulb', '44.5°F'], ['Heating degree days (24 h)', '15.0']]);
+    assert.deepEqual(rows['Atmosphere'].find(([label]) => label.startsWith('Cloud base')), ['Cloud base (estimated)', '4,500 ft']);
+});
+
+test('a warm day shows cooling degree days instead of heating', () => {
+    const derived = { wetBulbF: null, cloudBaseFt: null, heatingDegreeDays: 0, coolingDegreeDays: 7.5, growingDegreeDays: 20 };
+    const temperature = stationCards(bare, 'F', null, 'Today', derived).find(card => card.title === 'Temperature');
+
+    assert.deepEqual(temperature?.rows, [['Cooling degree days (today)', '7.5'], ['Growing degree days (today)', '20.0']]);
+});
+
+test('degree days follow the unit', () => {
+    const derived = { wetBulbF: null, cloudBaseFt: null, heatingDegreeDays: 18, coolingDegreeDays: 0, growingDegreeDays: null };
+    const temperature = stationCards(bare, 'C', null, 'Last24Hours', derived).find(card => card.title === 'Temperature');
+
+    assert.deepEqual(temperature?.rows, [['Heating degree days (24 h)', '10.0']]);
+});

@@ -26,11 +26,17 @@ public sealed class AppHost(SettingsStore store)
         var settings = store.Load();
         var weatherUnderground = await store.GetKeyAsync(SettingsStore.WeatherUndergroundKey);
         var weatherApi = await store.GetKeyAsync(SettingsStore.WeatherApiKey);
+        var airNow = await store.GetKeyAsync(SettingsStore.AirNowKey);
 
         var overrides = new Dictionary<string, string?>
         {
             ["WeatherUnderground:ApiKey"] = weatherUnderground,
             ["WeatherApi:ApiKey"] = weatherApi,
+            ["AirNow:ApiKey"] = airNow,
+            ["MetNorway:UserAgent"] = await store.GetKeyAsync(SettingsStore.MetNorwayUserAgent),
+            ["PirateWeather:ApiKey"] = await store.GetKeyAsync(SettingsStore.PirateWeatherKey),
+            ["VisualCrossing:ApiKey"] = await store.GetKeyAsync(SettingsStore.VisualCrossingKey),
+            ["TomorrowIo:ApiKey"] = await store.GetKeyAsync(SettingsStore.TomorrowIoKey),
         };
 
         var hasAmbient = await AddAmbientAsync(overrides, settings);

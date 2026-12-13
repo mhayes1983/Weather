@@ -9,6 +9,13 @@
   --chart-2: #d9651a;
   --star: #8a6200;
   --overlay: rgb(0 0 0 / 40%);
+  /* The EPA's air quality colours, also used for flood categories in the same order. */
+  --scale-1: #00a63c;
+  --scale-2: #d9b800;
+  --scale-3: #ff7e00;
+  --scale-4: #e00000;
+  --scale-5: #8f3f97;
+  --scale-6: #7e0023;
 
   font: 16px/1.45 system-ui, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
@@ -33,6 +40,12 @@
     --chart-2: #f79a55;
     --star: #b8860b;
     --overlay: rgb(0 0 0 / 60%);
+    --scale-1: #3ddc6b;
+    --scale-2: #ffe14d;
+    --scale-3: #ff9d3d;
+    --scale-4: #ff5c5c;
+    --scale-5: #c27bd0;
+    --scale-6: #e0507a;
   }
 }
 
@@ -49,6 +62,12 @@
   --chart-2: #f79a55;
   --star: #b8860b;
   --overlay: rgb(0 0 0 / 60%);
+  --scale-1: #3ddc6b;
+  --scale-2: #ffe14d;
+  --scale-3: #ff9d3d;
+  --scale-4: #ff5c5c;
+  --scale-5: #c27bd0;
+  --scale-6: #e0507a;
 }
 
 body {

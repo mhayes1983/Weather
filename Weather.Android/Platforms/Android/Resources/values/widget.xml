@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">The temperature and today\'s high and low at your default station</string>
+    <color name="widget_background">#F2FFFFFF</color>
+    <color name="widget_text">#FF1B1B1F</color>
+    <color name="widget_muted">#FF5A5A63</color>
+</resources>

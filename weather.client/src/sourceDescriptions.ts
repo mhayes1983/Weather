@@ -19,6 +19,10 @@ const descriptions: Record<string, string> = {
     nws: 'NWS: National Weather Service forecasts, written by the local NWS office (Gray, ME for most of Maine). About 7 days.',
     wu: "WU: The Weather Company's forecast, used by The Weather Channel and Weather Underground. 6 days.",
     weatherapi: "WAPI: WeatherAPI.com's forecast. The free plan covers 3 days.",
+    metno: "MET: MET Norway's Locationforecast, from the Norwegian Meteorological Institute's blend of ECMWF and its own models. About 9 days, hourly for the first 3. Rain but no snow amounts.",
+    pirate: "PW: Pirate Weather, an open forecast built from NOAA's models (HRRR, NBM and GFS) in the style of Dark Sky. 7 days.",
+    visualcrossing: "VC: Visual Crossing's forecast. Without a key, temperatures cover 2 days and storm totals 15; a key gives hourly detail for all 15.",
+    tomorrow: "TMRW: Tomorrow.io's forecast, from its own blend of models. 5 days.",
     'ncm-coastal': "NCM-C: NewsCenter Maine (WCSH 6 and WLBZ 2) meteorologists' 10-day forecast for Portland.",
     'ncm-inland': "NCM-I: NewsCenter Maine (WCSH 6 and WLBZ 2) meteorologists' 10-day forecast for Bangor.",
 
@@ -33,6 +37,18 @@ export function sourceDescription(id: string): string | undefined {
 }
 
 /** Joins the description with any status text, such as an error or when the data was updated. */
+/**
+ * The badge beside a source that isn't Ok. A source that needs something says what, from its own message, so MET
+ * Norway, which needs an app name and contact rather than a key, says "needs setup".
+ */
+export function statusBadge(status: string, message: string | null | undefined): string {
+    if (status !== 'NeedsKey') {
+        return 'error';
+    }
+
+    return message && /^needs /i.test(message) ? message.toLowerCase() : 'needs key';
+}
+
 export function sourceTitle(id: string, ...details: (string | null | undefined)[]): string | undefined {
     const parts = [sourceDescription(id), ...details].filter((part): part is string => !!part);
     return parts.length ? parts.join('\n') : undefined;

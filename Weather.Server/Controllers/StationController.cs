@@ -68,6 +68,15 @@ public class StationController(StationService stations, StationLookup lookup) : 
             : report;
     }
 
+    [HttpGet("station/history")]
+    public async Task<ActionResult<StationWeekHistory>> GetWeek([FromQuery] string? id)
+    {
+        var history = await stations.GetWeekHistoryAsync(string.IsNullOrWhiteSpace(id) ? null : id.Trim());
+        return history is null
+            ? Problem("That isn't a valid station ID.", statusCode: StatusCodes.Status404NotFound)
+            : history;
+    }
+
     private async Task<ActionResult<StationMatch>> LookUpOpenMeteo(string zip)
     {
         if (!LocationResolver.IsValidZip(zip))

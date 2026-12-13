@@ -1,3 +1,5 @@
+import { timeTicks } from '../chartTicks';
+
 export interface ChartSeries {
     label: string;
     colour: string;
@@ -22,7 +24,6 @@ const right = 8;
 const top = 8;
 const bottom = 22;
 const minuteMs = 60 * 1000;
-const hourMs = 60 * minuteMs;
 
 function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBased = false, digits = 0 }: StationChartProps) {
     const maxGapMs = maxGapMinutes * minuteMs;
@@ -69,10 +70,7 @@ function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBa
         return commands.join(' ');
     }
 
-    const hourTicks: number[] = [];
-    for (let tick = Math.ceil(start / (6 * hourMs)) * (6 * hourMs); tick <= end; tick += 6 * hourMs) {
-        hourTicks.push(tick);
-    }
+    const ticks = timeTicks(start, end);
 
     const valueTicks = [low, low + span / 2, low + span];
     // A narrow range, such as humidity between 98 and 99%, needs more decimals so the three labels differ.
@@ -90,9 +88,9 @@ function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBa
                         <text className="chart-label" x={left - 6} y={y(tick) + 4} textAnchor="end">{tick.toFixed(tickDigits)}</text>
                     </g>
                 )}
-                {hourTicks.map(tick =>
-                    <text key={tick} className="chart-label" x={x(tick)} y={height - 6} textAnchor="middle">
-                        {new Date(tick).toLocaleTimeString([], { hour: 'numeric' })}
+                {ticks.map(tick =>
+                    <text key={tick.time} className="chart-label" x={x(tick.time)} y={height - 6} textAnchor="middle">
+                        {tick.label}
                     </text>
                 )}
                 {series.map(line =>

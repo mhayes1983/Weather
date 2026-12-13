@@ -6,9 +6,11 @@ import ColumnFilters from '../components/ColumnFilters';
 import ForecastTable from '../components/ForecastTable';
 import Legend from '../components/Legend';
 import MeasureFilters from '../components/MeasureFilters';
+import ModelAccuracy from '../components/ModelAccuracy';
 import ZipForm from '../components/ZipForm';
 import { moveColumn, orderColumns } from '../columns';
 import { measureLabels, measures, toggleMeasure, type Measure } from '../measures';
+import { stationName, type StationNames } from '../stationNames';
 import { stationZip } from '../stationZip';
 import { displayTemperature, type Unit } from '../temperature';
 
@@ -19,6 +21,7 @@ interface ForecastPageProps {
     unit: Unit;
     station: string;
     savedStations: StationSummary[];
+    stationNames: StationNames;
 }
 
 interface ForecastRequest {
@@ -27,7 +30,7 @@ interface ForecastRequest {
     attempt: number;
 }
 
-function ForecastPage({ hidden, unit, station, savedStations }: ForecastPageProps) {
+function ForecastPage({ hidden, unit, station, savedStations, stationNames }: ForecastPageProps) {
     const [request, setRequest] = useState<ForecastRequest>();
     const [forecast, setForecast] = useState<ForecastData>();
     const [error, setError] = useState<string>();
@@ -148,10 +151,15 @@ function ForecastPage({ hidden, unit, station, savedStations }: ForecastPageProp
                     <p className="table-note">Each day's low is that morning's, and its high is that afternoon's.</p>
                     <ForecastTable columns={visibleColumns} rows={forecast.rows} measures={shownMeasures} unit={unit} onMoveColumn={handleMoveColumn} />
                     <Legend aboveAverageF={forecast.aboveAverageF} belowAverageF={forecast.belowAverageF} />
+                    {/* It's for the selected station, whatever ZIP is typed, so it says the station's name. */}
+                    <ModelAccuracy station={station} stationLabel={stationName(stationNames, station, undefined)} unit={unit} />
                 </>}
 
             <footer className="attribution">
-                Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+                Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+                Also <a href="https://www.met.no/en">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),{' '}
+                <a href="https://pirateweather.net/">Pirate Weather</a>, weather data provided by <a href="https://www.visualcrossing.com/">Visual Crossing Weather</a>,
+                and <a href="https://www.tomorrow.io/">Tomorrow.io</a> when their columns are shown.
             </footer>
         </main>
     );

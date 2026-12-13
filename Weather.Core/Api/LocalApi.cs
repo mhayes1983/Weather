@@ -1,11 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.DailyForecast;
 using Weather.Core.Locations;
 using Weather.Core.Models;
+using Weather.Core.Nearby;
 using Weather.Core.Snow;
 using Weather.Core.Station;
 
@@ -21,6 +23,11 @@ public sealed class LocalApi(
     StationLookup lookup,
     AlertService alerts,
     DailyForecastService dailyForecasts,
+    AccuracyService accuracy,
+    NowcastService nowcast,
+    AirQualityService air,
+    AuroraService aurora,
+    RiverService rivers,
     AlmanacService almanac,
     SnowTableService snowTables,
     SnowAlertService snowAlerts,
@@ -43,9 +50,15 @@ public sealed class LocalApi(
                 "/api/stations" => await GetStationsAsync(cancellationToken),
                 "/api/stations/lookup" => await LookUpAsync(value("q"), value("source")),
                 "/api/station" => await GetStationAsync(value("id")),
+                "/api/station/history" => await GetStationWeekAsync(value("id")),
                 "/api/alerts" => await GetAlertsAsync(value("station")),
                 "/api/daily-forecast" => await GetDailyForecastAsync(value("station")),
                 "/api/discussion" => await GetDiscussionAsync(value("station")),
+                "/api/accuracy" => await GetAccuracyAsync(value("station")),
+                "/api/nowcast" => Found(await nowcast.GetAsync(Station(value("station"))), LocalApiJson.Default.NowcastReport),
+                "/api/air" => Found(await air.GetAsync(Station(value("station"))), LocalApiJson.Default.AirReport),
+                "/api/aurora" => Found(await aurora.GetAsync(Station(value("station"))), LocalApiJson.Default.AuroraReport),
+                "/api/rivers" => Found(await rivers.GetAsync(Station(value("station"))), LocalApiJson.Default.RiverReport),
                 "/api/almanac" => await GetAlmanacAsync(value("station")),
                 "/api/snow/towns" => Ok(snowTables.Towns, LocalApiJson.Default.IReadOnlyListSnowTownSummary),
                 "/api/snow" => await GetSnowAsync(value("zips"), value("start"), value("end")),
@@ -147,6 +160,11 @@ public sealed class LocalApi(
             ? Ok(report, LocalApiJson.Default.StationReport)
             : InvalidStation();
 
+    private async Task<LocalApiResponse> GetStationWeekAsync(string? id) =>
+        await stations.GetWeekHistoryAsync(Station(id)) is { } history
+            ? Ok(history, LocalApiJson.Default.StationWeekHistory)
+            : InvalidStation();
+
     private async Task<LocalApiResponse> GetAlertsAsync(string? station) =>
         await alerts.GetAsync(Station(station)) is { } report
             ? Ok(report, LocalApiJson.Default.AlertReport)
@@ -160,6 +178,14 @@ public sealed class LocalApi(
     private async Task<LocalApiResponse> GetDiscussionAsync(string? station) =>
         await dailyForecasts.GetDiscussionAsync(Station(station)) is { } report
             ? Ok(report, LocalApiJson.Default.DiscussionReport)
+            : InvalidStation();
+
+    private LocalApiResponse Found<T>(T? report, JsonTypeInfo<T> typeInfo) where T : class =>
+        report is null ? InvalidStation() : Ok(report, typeInfo);
+
+    private async Task<LocalApiResponse> GetAccuracyAsync(string? station) =>
+        await accuracy.GetAsync(Station(station)) is { } report
+            ? Ok(report, LocalApiJson.Default.AccuracyReport)
             : InvalidStation();
 
     private async Task<LocalApiResponse> GetAlmanacAsync(string? station) =>

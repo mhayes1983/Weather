@@ -5,6 +5,7 @@ import {
 } from '../api/snow';
 import { isApp } from '../appBridge';
 import AlertPanel from '../components/AlertPanel';
+import AboutNote from '../components/AboutNote';
 import ColumnFilters from '../components/ColumnFilters';
 import DepthTable from '../components/DepthTable';
 import SnowReports from '../components/SnowReports';
@@ -127,6 +128,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     const [reportsError, setReportsError] = useState<string>();
     const [error, setError] = useState<string>();
     const [loading, setLoading] = useState(false);
+    // On phones the dates and towns fold into a line once a storm loads, and Edit opens them again.
+    const [editing, setEditing] = useState(true);
     const [hiddenRows, setHiddenRows] = useState<string[]>([]);
     const [manualByView, setManualByView] = useState(loadAllManual);
     const [manualGeneration, setManualGeneration] = useState(0);
@@ -267,6 +270,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
         }
 
         setLoading(true);
+        setEditing(false);
         setCopied(false);
         // Go refreshes the table, so the hourly data loads again with it.
         requested.current.forEach(controller => controller.abort());
@@ -439,6 +443,14 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                 {table && <p className="location">{shortDate(table.start)}{table.end !== table.start && ` through ${shortDate(table.end)}`}</p>}
             </header>
 
+            {/* Only phones fold it (CSS), since wide screens have room for the form beside the table's top. */}
+            {table && request && !editing &&
+                <p className="storm-summary">
+                    <span>{request.zips.map(zip => names.get(zip) ?? zip).join(', ')}</span>
+                    <button type="button" onClick={() => setEditing(true)}>Edit dates and towns</button>
+                </p>}
+
+            <div className={table && request && !editing ? 'storm-setup storm-setup-folded' : 'storm-setup'}>
             <form className="snow-form" onSubmit={handleSubmit}>
                 <label>
                     Start
@@ -475,6 +487,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                 </form>
                 {addedFull && <p className="table-note">You can add up to {maxAddedTowns} towns. Remove one to add another.</p>}
             </section>
+            </div>
 
             <div className="storm-views" role="group" aria-label="Show">
                 {stormViews.map(option =>
@@ -507,8 +520,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                         </ul>}
                     <div className="table-filters">
                         <ColumnFilters columns={filterRows} hidden={hiddenRows} onToggle={handleToggleRow} />
-                    </div>
-                    <p className="table-note">
+                        <AboutNote summary={view === 'snow' || view === 'rain' ? 'About these totals' : view === 'wind' ? 'About these gusts' : 'About snow depth'}>
                         {view === 'snow' &&
                             <>Totals cover midnight to midnight on each date. Where a forecast gives a range, it fills Low and High; otherwise
                             both show the same amount. ≥ marks a forecast that doesn't cover all of these dates, which the averages leave out.
@@ -524,7 +536,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                         {view === 'depth' &&
                             <>Snow on the ground as Open-Meteo's models work it out from their own snow and melt. It's modelled, never measured,
                             and only some models give it. Select a model for its hour-by-hour depth in {shownTowns[0]?.name ?? 'the first town'}.</>}
-                    </p>
+                        </AboutNote>
+                    </div>
                     {(view === 'snow' || view === 'rain') && manual &&
                         <SnowTable
                             // Snow and Rain share this table, and its manual inputs are uncontrolled with the same row
@@ -621,7 +634,10 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
 
             <footer className="attribution">
                 Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
-                the National Weather Service, The Weather Company and <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a>.
+                the National Weather Service, The Weather Company, <a href="https://www.weatherapi.com/" title="Free Weather API">WeatherAPI.com</a>,{' '}
+                <a href="https://www.met.no/en">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), <a href="https://pirateweather.net/">Pirate Weather</a>{' '}
+                and <a href="https://www.tomorrow.io/">Tomorrow.io</a>. Weather data provided
+                by <a href="https://www.visualcrossing.com/">Visual Crossing Weather</a>.
                 Storm reports from the <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>
             </footer>
         </main>

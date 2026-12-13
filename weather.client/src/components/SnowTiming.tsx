@@ -8,6 +8,7 @@ import {
 } from '../snowTiming';
 import { viewInfo } from '../stormViews';
 import { useNow } from '../useNow';
+import AboutNote from './AboutNote';
 
 /** The hourly data for one town, as it loads. */
 export interface HourlyState {
@@ -262,7 +263,7 @@ function SnowTiming({ view, towns, sources, cells, windCells, start, end, hourly
             {rows.length > 0 &&
                 <p className="snow-timing-caption" role="status">{caption ?? 'Hover over or tap a bar for its total. Select a source for its hourly forecast.'}</p>}
 
-            <p className="table-note">
+            <AboutNote summary="About the timing">
                 {view === 'wind'
                     ? <>From each source's first gust of 30 mph or more to its last on these dates. Darker shading is stronger: moderate
                         from 30 mph, heavy from 46 mph, when the NWS issues a Wind Advisory. Agree counts the sources shown with gusts of
@@ -276,7 +277,7 @@ function SnowTiming({ view, towns, sources, cells, windCells, start, end, hourly
                             snow: light under ¼ in/hr, moderate to 1 in/hr, heavy above. Agree counts the sources shown with snow falling
                             each hour, the line marks now, and the ticks under the dates mark 12am, 6am, 12pm and 6pm. NWS and Weather Underground forecast in 6 to 12-hour blocks, so their times
                             are approximate.</>}
-            </p>
+            </AboutNote>
         </section>
     );
 }

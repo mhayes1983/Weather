@@ -3,8 +3,12 @@ import { ambientDefaultChoices, ambientName, ambientSettings, homeChoiceName } f
 import {
     appName,
     checkAmbientWeather,
+    checkAirNow,
+    checkForecastService,
+    type ForecastService,
     checkWeatherApi,
     checkWeatherUnderground,
+    getLocationZip,
     getSetupState,
     listAmbientStations,
     primaryAmbientAccount,
@@ -19,7 +23,45 @@ import { homeStation, loadDefaultStation, saveDefaultStation } from '../defaultS
 import { loadSavedStations } from '../savedStations';
 import { defaultAfterSetup, defaultStationChoices } from '../setupDefault';
 
-const steps = ['Location', 'Weather Underground', 'Ambient Weather', 'WeatherAPI', 'Stations', 'Finish'] as const;
+const steps = ['Location', 'Weather Underground', 'Ambient Weather', 'WeatherAPI', 'AirNow', 'More forecasts', 'Stations', 'Finish'] as const;
+
+interface ForecastServiceSetup {
+    service: ForecastService;
+    name: string;
+    label: string;
+    /** MET Norway's is a name and contact rather than a secret, so it's shown as typed. */
+    secret: boolean;
+    description: string;
+}
+
+// Each adds a column to the Temperature Forecast and a row to the Storm Forecast, read once for both.
+const forecastServices: ForecastServiceSetup[] = [
+    {
+        service: 'MetNorway',
+        name: 'MET Norway',
+        label: 'App name and contact',
+        secret: false,
+        description: "Needs no key, but MET Norway's terms ask each app to name itself and give a contact, such as WeatherTable/1.0 you@example.com. About 9 days, with rain but no snow.",
+    },
+    { service: 'PirateWeather', name: 'Pirate Weather', label: 'API key', secret: true, description: 'A free key gives 7 days, with snow, rain and gusts.' },
+    {
+        service: 'VisualCrossing',
+        name: 'Visual Crossing',
+        label: 'API key',
+        secret: true,
+        description: 'Works without a key, giving temperatures for 2 days and storm totals for 15. A free key gives hourly detail for all 15.',
+    },
+    { service: 'TomorrowIo', name: 'Tomorrow.io', label: 'API key', secret: true, description: 'A free key gives 5 days, with snow, rain and gusts.' },
+];
+
+type ForecastServiceForm = Record<ForecastService, { value: string; remove: boolean }>;
+
+const emptyForecastServices: ForecastServiceForm = {
+    MetNorway: { value: '', remove: false },
+    PirateWeather: { value: '', remove: false },
+    VisualCrossing: { value: '', remove: false },
+    TomorrowIo: { value: '', remove: false },
+};
 const stationIdPattern = /^[A-Za-z0-9]{3,32}$/;
 
 const checkMessages: Record<KeyCheckResult, string> = {
@@ -110,11 +152,15 @@ function SetupPage() {
     const [findFailed, setFindFailed] = useState(false);
     const [weatherApiKey, setWeatherApiKey] = useState('');
     const [removeWeatherApi, setRemoveWeatherApi] = useState(false);
+    const [airNowKey, setAirNowKey] = useState('');
+    const [removeAirNow, setRemoveAirNow] = useState(false);
+    const [services, setServices] = useState<ForecastServiceForm>(emptyForecastServices);
     const [selected, setSelected] = useState<string[]>([]);
     const [addedStations, setAddedStations] = useState<string[]>([]);
     const [newStation, setNewStation] = useState('');
     const [defaultStation, setDefaultStation] = useState(loadDefaultStation);
     const [saving, setSaving] = useState(false);
+    const [locating, setLocating] = useState(false);
     const [error, setError] = useState<string>();
 
     useEffect(() => {
@@ -146,6 +192,16 @@ function SetupPage() {
     const usesWeatherUnderground = !removeWeatherUnderground && (state.hasWeatherUnderground || weatherUndergroundKey.trim() !== '');
     const usesAmbient = ambientAccounts.some(account => !account.remove && (account.saved || hasBothKeys(account)));
     const usesWeatherApi = !removeWeatherApi && (state.hasWeatherApi || weatherApiKey.trim() !== '');
+    const usesAirNow = !removeAirNow && (state.hasAirNow || airNowKey.trim() !== '');
+    const savedService: Record<ForecastService, boolean> = {
+        MetNorway: state.hasMetNorway,
+        PirateWeather: state.hasPirateWeather,
+        VisualCrossing: state.hasVisualCrossing,
+        TomorrowIo: state.hasTomorrowIo,
+    };
+    const usesService = (service: ForecastService) =>
+        !services[service].remove && (savedService[service] || services[service].value.trim() !== '');
+    const servicesUsed = forecastServices.filter(entry => usesService(entry.service));
     const ambientHalfEntered = ambientAccounts.some(halfEntered);
 
     // Until the devices are found again, the saved settings stay as they are.
@@ -243,6 +299,11 @@ function SetupPage() {
             zip,
             weatherUndergroundKey: keyToSave(weatherUndergroundKey, removeWeatherUnderground),
             weatherApiKey: keyToSave(weatherApiKey, removeWeatherApi),
+            airNowKey: keyToSave(airNowKey, removeAirNow),
+            metNorwayUserAgent: keyToSave(services.MetNorway.value, services.MetNorway.remove),
+            pirateWeatherKey: keyToSave(services.PirateWeather.value, services.PirateWeather.remove),
+            visualCrossingKey: keyToSave(services.VisualCrossing.value, services.VisualCrossing.remove),
+            tomorrowIoKey: keyToSave(services.TomorrowIo.value, services.TomorrowIo.remove),
             stationIds: selected,
             ambientAccounts: ambientAccounts.map(keysToSend),
             ambientStations: ambientToSave,
@@ -270,8 +331,23 @@ function SetupPage() {
         setStep(step + 1);
     }
 
+    function useMyLocation() {
+        setLocating(true);
+        setError(undefined);
+        getLocationZip()
+            .then(result => {
+                if (result.zip) {
+                    setZip(result.zip);
+                } else {
+                    setError(result.error ?? "Your location couldn't be found. Enter a ZIP code instead.");
+                }
+            })
+            .catch(() => setError("Your location couldn't be found. Enter a ZIP code instead."))
+            .finally(() => setLocating(false));
+    }
+
     const canContinue = step === 0 ? /^\d{5}$/.test(zip.trim()) : step === 2 ? !ambientHalfEntered : true;
-    const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi);
+    const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi) || (step === 4 && !usesAirNow) || (step === 5 && servicesUsed.length === 0);
 
     return (
         <div className="prose setup">
@@ -290,6 +366,10 @@ function SetupPage() {
                             ZIP code
                             <input type="text" inputMode="numeric" maxLength={5} value={zip} autoComplete="off" onChange={event => setZip(event.target.value)} />
                         </label>
+                        <button type="button" className="setup-locate" disabled={locating} onClick={useMyLocation}>
+                            {locating ? 'Finding your location…' : 'Use my location'}
+                        </button>
+                        <p>Fills in the ZIP code from your approximate location, once. The location isn't kept.</p>
                     </>}
 
                 {step === 1 &&
@@ -384,10 +464,59 @@ function SetupPage() {
                             </button>}
                     </>}
 
-                {step === 4 && !usesWeatherUnderground &&
+                {step === 4 &&
+                    <>
+                        <p>
+                            Optional. An AirNow key shows the outdoor air quality measured by monitors near you, and AirNow's
+                            forecast. It stays encrypted on this phone. Without one, the Station page shows Open-Meteo's modelled
+                            air quality instead.
+                        </p>
+                        {state.hasAirNow && !removeAirNow && <p>A key is saved. Leave this blank to keep it.</p>}
+                        {!removeAirNow && <KeyField label="API key" value={airNowKey} onChange={setAirNowKey} />}
+                        {!removeAirNow && <KeyTest key={airNowKey} disabled={airNowKey.trim() === ''} run={() => checkAirNow(airNowKey)} />}
+                        {state.hasAirNow &&
+                            <button type="button" onClick={() => setRemoveAirNow(!removeAirNow)}>
+                                {removeAirNow ? 'Keep saved key' : 'Remove saved key'}
+                            </button>}
+                    </>}
+
+                {step === 5 &&
+                    <>
+                        <p>
+                            Optional. Each of these adds a column to the Temperature Forecast and a row to the Storm Forecast. What
+                            you enter stays encrypted on this phone. Anything left blank is shown as needing a key.
+                        </p>
+                        {forecastServices.map(entry => {
+                            const form = services[entry.service];
+                            const saved = savedService[entry.service];
+                            const update = (change: Partial<{ value: string; remove: boolean }>) =>
+                                setServices(current => ({ ...current, [entry.service]: { ...current[entry.service], ...change } }));
+                            return (
+                                <section key={entry.service} className="setup-service">
+                                    <h2>{entry.name}</h2>
+                                    <p>{entry.description}</p>
+                                    {saved && !form.remove && <p>{entry.secret ? 'A key is saved.' : 'One is saved.'} Leave this blank to keep it.</p>}
+                                    {!form.remove && (entry.secret
+                                        ? <KeyField label={entry.label} value={form.value} onChange={value => update({ value })} />
+                                        : <label className="setup-field">
+                                            {entry.label}
+                                            <input type="text" value={form.value} autoComplete="off" spellCheck={false} onChange={event => update({ value: event.target.value })} />
+                                        </label>)}
+                                    {!form.remove &&
+                                        <KeyTest key={form.value} disabled={form.value.trim() === ''} run={() => checkForecastService(entry.service, form.value)} />}
+                                    {saved &&
+                                        <button type="button" onClick={() => update({ remove: !form.remove })}>
+                                            {form.remove ? 'Keep saved' : 'Remove saved'}
+                                        </button>}
+                                </section>
+                            );
+                        })}
+                    </>}
+
+                {step === 6 && !usesWeatherUnderground &&
                     <p>Other stations need a Weather Underground key. Add one later from Settings to choose stations.</p>}
 
-                {step === 4 && usesWeatherUnderground &&
+                {step === 6 && usesWeatherUnderground &&
                     <>
                         <p>Choose the stations to include. You can search for more on the Station page afterwards.</p>
                         <div className="setup-actions">
@@ -411,7 +540,7 @@ function SetupPage() {
                         <button type="button" disabled={!newStation.trim()} onClick={handleAddStation}>Add</button>
                     </>}
 
-                {step === 5 &&
+                {step === 7 &&
                     <>
                         <ul>
                             <li>Location: ZIP {zip.trim()}</li>
@@ -419,6 +548,8 @@ function SetupPage() {
                             {ambientChoices.length > 0 && <li>Other Ambient Weather stations: {ambientChoices.map(station => station.name).join(', ')}</li>}
                             <li>Weather Underground: {usesWeatherUnderground ? `${chosenStations.length} stations and the forecast column` : 'not used'}</li>
                             <li>WeatherAPI.com: {usesWeatherApi ? 'the Storm Forecast row' : 'not used'}</li>
+                            <li>Outdoor air: {usesAirNow ? 'measured by AirNow' : "Open-Meteo's model"}</li>
+                            <li>More forecasts: {servicesUsed.length > 0 ? servicesUsed.map(entry => entry.name).join(', ') : 'Visual Crossing without a key'}</li>
                             <li>Forecasts, alerts and maps work with or without keys</li>
                         </ul>
                         {defaultChoices.length > 0 &&

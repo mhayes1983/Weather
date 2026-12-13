@@ -89,21 +89,86 @@
     margin-top: 8px;
 }
 
-/* The Android app's version, under Data & keys. */
+/* The app's pull to refresh, following the finger down from the top bar. */
+.pull-indicator {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    z-index: 1100;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    color: var(--text-strong);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 4px 12px var(--overlay);
+    pointer-events: none;
+}
+
+/* The app's notification settings, between the unit and Data & keys. */
+.settings-phone {
+    margin: 12px 0 0;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+.settings-phone legend {
+    padding: 0;
+    font-size: 0.8rem;
+    color: var(--text);
+}
+
+.settings-phone .settings-row {
+    margin-top: 8px;
+}
+
+.settings-phone input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    /* --accent is the wallpaper's colour, set only in the app's Auto theme on Android 12 and later. */
+    accent-color: var(--accent, var(--text-strong));
+}
+
+.settings-backup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.settings-phone input[type="time"],
+.settings-phone input[type="password"] {
+    font: inherit;
+    color: var(--text-strong);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 4px;
+}
+
+.settings-password {
+    margin-top: 12px;
+}
+
+.settings-password input[type="password"] {
+    width: 9rem;
+    padding: 4px 6px;
+}
+
+.settings-note {
+    max-width: 16rem;
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--text);
+}
+
+/* The Android app's version, under About on the Settings page. */
 .settings-version {
     margin: 8px 0 0;
     padding: 0 2px;
     font-size: 0.8rem;
     color: var(--text);
-}
-
-/* Data & keys, matching the menu's page links. */
-.settings-panel > a {
-    display: block;
-    margin-top: 12px;
-    padding: 4px 2px;
-    color: var(--text);
-    text-decoration: none;
 }
 
 .setup-field {
@@ -123,6 +188,10 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
+}
+
+.setup-locate {
+    margin-bottom: 4px;
 }
 
 .setup-actions {
@@ -831,6 +900,19 @@ thead th.measure-header {
     color: var(--text-strong);
 }
 
+/* 24 hours or 7 days, in the same style as the Storm Forecast's views. */
+.chart-span {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.chart-span button[aria-pressed='true'] {
+    color: var(--bg);
+    background: var(--text-strong);
+    border-color: var(--text-strong);
+}
+
 .station-cards,
 .station-charts {
     display: grid;
@@ -950,11 +1032,23 @@ thead th.measure-header {
 }
 
 /* Fills a chart's width, so the card lines up with the charts above it. */
+/* The almanac takes about two thirds, with the outdoor air card beside it, or under it when there isn't room. */
 .almanac-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 12px;
     margin-bottom: 16px;
+}
+
+.almanac-row > .almanac-card {
+    flex: 2 1 min(560px, 100%);
+    min-width: 0;
+}
+
+.almanac-row > .air-card {
+    flex: 1 1 260px;
+    min-width: 0;
 }
 
 .almanac-heading {
@@ -1051,6 +1145,24 @@ thead th.measure-header {
     border-top: 1px solid var(--border);
 }
 
+/* Tides have longer rows, so on a phone they take the card's whole width under the sun and moon. On a wider screen
+   that spreads each time far from its label, so they cover the sun and moon's two columns instead. There the grid has
+   at most three columns and keeps the empty one (auto-fill), or the sun and moon would stretch across the space the
+   tides leave. */
+.almanac-sky-wide {
+    grid-column: 1 / -1;
+}
+
+@media (min-width: 721px) {
+    .almanac-sky:has(> .almanac-sky-wide) {
+        grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - 64px) / 3)), 1fr));
+    }
+
+    .almanac-sky-wide {
+        grid-column: 1 / span 2;
+    }
+}
+
 .almanac-sky h3 {
     margin: 0 0 2px;
     font-size: 0.8rem;
@@ -1088,8 +1200,14 @@ thead th.measure-header {
     opacity: 0.75;
 }
 
-.discussion-card {
+.discussion-card,
+.accuracy-card {
     margin-top: 16px;
+}
+
+.accuracy-table tbody th {
+    font-weight: 500;
+    text-align: left;
 }
 
 .discussion-card h3 {
@@ -1324,15 +1442,97 @@ a.daily-row:focus-visible {
     gap: 8px;
 }
 
+.radar-mode-groups {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+
 .radar-modes {
     flex-wrap: wrap;
-    margin-top: 16px;
+    align-items: center;
+}
+
+.radar-mode-title {
+    min-width: 5.5em;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+@media (max-width: 720px) {
+    .radar-mode-title {
+        flex-basis: 100%;
+    }
 }
 
 .radar-modes button[aria-pressed='true'] {
     color: var(--bg);
     background: var(--text-strong);
     border-color: var(--text-strong);
+}
+
+.radar-map-frame {
+    position: relative;
+}
+
+/* Over the map, above Leaflet's panes and controls, without blocking it. */
+.radar-loading-status {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 1000;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.radar-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    color: var(--text-strong);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+    /* Quick loads finish before it appears, so switching doesn't flash. */
+    animation: radar-loading-in 0.2s ease-out 0.35s both;
+}
+
+.radar-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--text-strong);
+    border-radius: 50%;
+    animation: radar-spin 0.8s linear infinite;
+}
+
+@keyframes radar-loading-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes radar-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .radar-spinner {
+        animation: none;
+        border-color: var(--text-strong);
+        border-style: dotted;
+    }
 }
 
 .radar-map {
@@ -2092,4 +2292,356 @@ a.daily-row:focus-visible {
 .snow-towns .zip-form label,
 .snow-towns .zip-form button {
     white-space: nowrap;
+}
+
+.nowcast {
+    margin: 0 0 12px;
+    font-weight: 500;
+    color: var(--text-strong);
+}
+
+.nowcast-source {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--text);
+    opacity: 0.75;
+}
+
+/* A dot beside the words, so the colour never has to carry the text's contrast. */
+.scale-dot {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    margin-right: 0.35em;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    vertical-align: baseline;
+}
+
+.scale-1 { background: var(--scale-1); }
+.scale-2 { background: var(--scale-2); }
+.scale-3 { background: var(--scale-3); }
+.scale-4 { background: var(--scale-4); }
+.scale-5 { background: var(--scale-5); }
+.scale-6 { background: var(--scale-6); }
+
+.air-card h2 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    color: var(--text-strong);
+}
+
+.air-now {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+}
+
+.air-now strong {
+    font-size: 1.6rem;
+    color: var(--text-strong);
+}
+
+.air-pollutant {
+    opacity: 0.8;
+}
+
+/* A level such as "3.8 ft, below flood stage" is wider than a sun or moon time, so river columns are wider and may wrap. */
+.river-levels {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.river-levels dd {
+    white-space: normal;
+}
+
+.river-levels h3 a {
+    color: inherit;
+}
+
+.river-miles {
+    font-weight: 400;
+}
+
+.aurora-line {
+    margin-top: 10px;
+}
+
+/* The Android app: a bottom bar for the pages and a Settings page behind the gear, in place of the menu. */
+.app-bar {
+    justify-content: space-between;
+}
+
+.app-bar .nav-name {
+    display: block;
+}
+
+.app-settings-button {
+    display: block;
+    border-radius: 50%;
+}
+
+.app-settings-button[aria-current='page'] {
+    background: var(--bg);
+}
+
+body:has(.app-tabs) {
+    /* Room for the tab bar, so the last of a page isn't hidden under it. */
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+.app-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+}
+
+.app-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0 4px;
+    font-size: 0.75rem;
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 16px;
+}
+
+.app-tabs a[aria-current='page'] {
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.app-tabs a[aria-current='page'] .icon {
+    color: var(--accent, var(--text-strong));
+}
+
+.settings-page {
+    max-width: 32rem;
+    margin: 0 auto;
+}
+
+.settings-page h1 {
+    margin: 0 0 8px;
+}
+
+.settings-page .settings-phone {
+    margin: 0 0 16px;
+    padding: 8px 14px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.settings-page .settings-phone legend {
+    padding: 0 4px;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.settings-page .settings-note {
+    max-width: none;
+}
+
+.settings-link {
+    display: block;
+    padding: 8px 2px;
+    color: var(--text-strong);
+    text-decoration: none;
+}
+
+.settings-link + .settings-link {
+    border-top: 1px solid var(--border);
+}
+
+/* Maps on phones: the map fills the screen, with its type, time and buttons laid over it. */
+.radar-narrow {
+    display: none;
+}
+
+@media (max-width: 720px) {
+    .radar-wide {
+        display: none;
+    }
+
+    .radar-narrow {
+        display: block;
+    }
+
+    /* The name and time are on the map, so the heading stays for screen readers only. */
+    .radar-header {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .radar-page {
+        padding-top: 8px;
+    }
+
+    /* The screen less the top bar and the page's padding; the app also has its tab bar. */
+    .radar-map {
+        height: calc(100dvh - 90px);
+        min-height: 320px;
+    }
+
+    body:has(.app-tabs) .radar-map {
+        height: calc(100dvh - 160px - env(safe-area-inset-bottom));
+    }
+
+    .radar-overlay-top,
+    .radar-mode-picker,
+    .radar-overlay-bottom {
+        position: absolute;
+        z-index: 1001;
+    }
+
+    /* Beside Leaflet's zoom buttons. */
+    .radar-overlay-top {
+        top: 10px;
+        left: 54px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+    }
+
+    .radar-mode-toggle,
+    .radar-overlay-time {
+        pointer-events: auto;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    }
+
+    .radar-mode-toggle {
+        font-weight: 600;
+        color: var(--text-strong);
+        background: var(--surface);
+    }
+
+    .radar-overlay-time {
+        padding: 4px 8px;
+        font-size: 0.8rem;
+        color: var(--text-strong);
+        background: var(--surface);
+        border-radius: 999px;
+    }
+
+    .radar-mode-picker {
+        top: 52px;
+        left: 10px;
+        right: 10px;
+        max-height: calc(100% - 140px);
+        overflow-y: auto;
+        padding: 10px 12px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 6px 18px var(--overlay);
+    }
+
+    .radar-mode-picker .radar-mode-groups {
+        margin-top: 0;
+    }
+
+    /* Clear of OpenStreetMap's attribution, which must stay visible. */
+    .radar-overlay-bottom {
+        left: 10px;
+        right: 10px;
+        bottom: 26px;
+        padding: 6px 8px;
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        border-radius: 8px;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    }
+
+    .radar-overlay-bottom .radar-slider {
+        margin: 0 0 6px;
+    }
+
+    .radar-overlay-bottom .controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0;
+    }
+
+    .radar-overlay-bottom button {
+        padding: 4px 10px;
+    }
+}
+
+/* Storm Forecast on phones: once a storm loads, the dates and towns fold into one line, and the view toggle stays
+   at the top of the screen while the tables scroll under it. */
+.storm-summary {
+    display: none;
+}
+
+@media (max-width: 720px) {
+    .storm-setup-folded {
+        display: none;
+    }
+
+    .storm-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 0 12px;
+        color: var(--text-strong);
+    }
+
+    .storm-views {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        margin-left: -16px;
+        margin-right: -16px;
+        padding: 8px 16px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+    }
+}
+
+/* A table's explanation, beside the Data sources panel or under a section, closed at first. */
+.about-note {
+    flex: 1 1 16em;
+    margin: 0 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.about-note[open] {
+    flex-basis: 100%;
+}
+
+.about-note summary {
+    padding: 6px 12px;
+    color: var(--text-strong);
+    cursor: pointer;
+}
+
+.about-note .table-note {
+    margin: 0;
+    padding: 0 12px 8px;
+}
+
+.table-filters .about-note {
+    margin: 0;
+}
+
+@media (max-width: 720px) {
+    /* Under the map type and time on the map, rather than behind them. */
+    .radar-loading-status {
+        top: 56px;
+    }
 }

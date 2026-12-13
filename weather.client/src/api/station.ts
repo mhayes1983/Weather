@@ -103,6 +103,24 @@ export interface CurrentSky {
     icon: string;
 }
 
+/** Degree days use the trends' high and low, so they cover the charts' range. */
+export interface StationDerived {
+    wetBulbF: number | null;
+    cloudBaseFt: number | null;
+    heatingDegreeDays: number | null;
+    coolingDegreeDays: number | null;
+    /** Only from May to September. */
+    growingDegreeDays: number | null;
+}
+
+export interface StationWeekHistory {
+    status: StationStatus;
+    message: string | null;
+    generatedAt: string;
+    history: StationHistoryPoint[];
+    historyMaxGapMinutes: number;
+}
+
 export type PressureTrend = 'RisingRapidly' | 'Rising' | 'Steady' | 'Falling' | 'FallingRapidly';
 
 /** The high and low cover the history's range, and the pressure change is over 3 hours. */
@@ -128,6 +146,7 @@ export interface StationReport {
     historyMaxGapMinutes: number;
     sky: CurrentSky | null;
     trends: StationTrends | null;
+    derived?: StationDerived | null;
 }
 
 export interface StationMatch {
@@ -137,6 +156,19 @@ export interface StationMatch {
 }
 
 export type StationLookupSource = 'nearest' | 'open-meteo';
+
+/**
+ * The site limits looked-up stations per address (429), and its message says when to try again, so it's shown
+ * in place of the general one.
+ */
+async function stationError(response: Response, fallback: string) {
+    if (response.status === 429) {
+        const problem = await response.json().catch(() => null) as { detail?: string } | null;
+        return new Error(problem?.detail ?? 'Too many new stations from this address. Try again later.');
+    }
+
+    return new Error(fallback);
+}
 
 export async function lookUpStation(query: string, source: StationLookupSource, signal: AbortSignal): Promise<StationMatch> {
     const sourceQuery = source === 'open-meteo' ? '&source=open-meteo' : '';
@@ -158,10 +190,20 @@ export async function fetchStations(signal: AbortSignal): Promise<StationSummary
     return await response.json() as StationSummary[];
 }
 
+/** The last 7 days, asked for only when shown, so the minute refresh stays small. */
+export async function fetchStationWeek(id: string, signal: AbortSignal): Promise<StationWeekHistory> {
+    const response = await fetch(`/api/station/history?id=${encodeURIComponent(id)}`, { signal });
+    if (!response.ok) {
+        throw await stationError(response, 'The 7-day history could not be loaded.');
+    }
+
+    return await response.json() as StationWeekHistory;
+}
+
 export async function fetchStation(id: string, signal: AbortSignal): Promise<StationReport> {
     const response = await fetch(`/api/station?id=${encodeURIComponent(id)}`, { signal });
     if (!response.ok) {
-        throw new Error('The station data could not be loaded.');
+        throw await stationError(response, 'The station data could not be loaded.');
     }
 
     return await response.json() as StationReport;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
@@ -15,9 +16,6 @@ public sealed record AppSettings(
     List<string>? AmbientAccountIds = null,
     List<AmbientStationSetting>? AmbientStations = null);
 
-/// <summary>An Ambient Weather device's settings, by the ID Core gives it. Never its MAC address.</summary>
-public sealed record AmbientStationSetting(string DeviceId, string? Name, string? Zip, bool Hidden, bool Home);
-
 public sealed record SetupStation(string Id, string Name, bool Selected);
 
 public sealed record SetupAmbientAccount(string Id);
@@ -28,6 +26,11 @@ public sealed record SetupState(
     bool HasWeatherUnderground,
     bool HasAmbientWeather,
     bool HasWeatherApi,
+    bool HasAirNow,
+    bool HasMetNorway,
+    bool HasPirateWeather,
+    bool HasVisualCrossing,
+    bool HasTomorrowIo,
     List<SetupStation> Stations,
     string AppVersion,
     List<SetupAmbientAccount> AmbientAccounts,
@@ -46,19 +49,38 @@ public sealed record SetupRequest(
     string Zip,
     string? WeatherUndergroundKey,
     string? WeatherApiKey,
+    string? AirNowKey,
+    string? MetNorwayUserAgent,
+    string? PirateWeatherKey,
+    string? VisualCrossingKey,
+    string? TomorrowIoKey,
     List<string> StationIds,
     List<SetupAmbientKeys> AmbientAccounts,
     List<AmbientStationSetting> AmbientStations);
 
 public sealed record SetupResult(bool Ok, string? Error);
 
+public sealed record PhoneSettings(
+    bool AlertsEnabled,
+    bool NotificationsAllowed,
+    bool StatusBarEnabled,
+    bool MorningEnabled,
+    string MorningTime);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(SetupState))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResult))]
+[JsonSerializable(typeof(PhoneSettings))]
 [JsonSerializable(typeof(List<SetupAmbientKeys>))]
 [JsonSerializable(typeof(List<AmbientDeviceChoice>))]
+[JsonSerializable(typeof(SettingsBackup))]
+[JsonSerializable(typeof(ExportResult))]
+[JsonSerializable(typeof(ImportResult))]
+[JsonSerializable(typeof(LocationResult))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(Dictionary<string, string?>))]
 internal sealed partial class AppJson : JsonSerializerContext;
 
 public sealed class SettingsStore
@@ -67,6 +89,13 @@ public sealed class SettingsStore
     public const string AmbientApiKey = "ambient-api-key";
     public const string AmbientApplicationKey = "ambient-application-key";
     public const string WeatherApiKey = "weatherapi-key";
+    public const string AirNowKey = "airnow-key";
+
+    /// <summary>Not a key, but it holds a contact, so it's kept with them and never sent to the client.</summary>
+    public const string MetNorwayUserAgent = "metno-user-agent";
+    public const string PirateWeatherKey = "pirateweather-key";
+    public const string VisualCrossingKey = "visualcrossing-key";
+    public const string TomorrowIoKey = "tomorrowio-key";
 
     /// <summary>The first Ambient Weather account, whose keys keep the names they had before there were several.</summary>
     public const string PrimaryAmbientAccount = "primary";

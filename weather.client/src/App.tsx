@@ -1,6 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useState } from 'react';
 import { fetchStations, type StationSummary } from './api/station';
-import { currentSetup } from './appBridge';
+import { currentSetup, setPhoneDisplay } from './appBridge';
 import ErrorBoundary from './components/ErrorBoundary';
 import NavBar from './components/NavBar';
 import SettingsPanel from './components/SettingsPanel';
@@ -16,10 +16,13 @@ import PrivacyPage from './pages/PrivacyPage';
 import StationPage from './pages/StationPage';
 import TermsPage from './pages/TermsPage';
 import { addSavedStation, loadSavedStations, removeSavedStation, watchSavedStations } from './savedStations';
-import { loadStationNames, renameStation, watchStationNames } from './stationNames';
+import { loadStationNames, renameStation, stationName, watchStationNames } from './stationNames';
 import { loadUnit, saveUnit, type Unit } from './temperature';
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme';
 import { forecastDate, useRoute, type Route } from './useRoute';
+import { usePullRefresh, type PullState } from './usePullRefresh';
+import PullIndicator from './components/PullIndicator';
+import AppTabs from './components/AppTabs';
 import './App.css';
 
 // Leaflet is large, so it only loads when the radar page opens.
@@ -27,6 +30,7 @@ const RadarPage = lazy(() => import('./pages/RadarPage'));
 
 // Setup is only in the Android app, so the site's build leaves this out.
 const SetupPage = import.meta.env.MODE === 'app' ? lazy(() => import('./pages/SetupPage')) : null;
+const SettingsPage = import.meta.env.MODE === 'app' ? lazy(() => import('./pages/SettingsPage')) : null;
 
 const titles: Partial<Record<Route, string>> = {
     '/': 'Weather Station',
@@ -39,7 +43,14 @@ const titles: Partial<Record<Route, string>> = {
     '/terms': 'Terms of Use',
     '/privacy': 'Privacy Policy',
     '/setup': 'Setup',
+    '/settings': 'Settings',
 };
+
+const noPull: PullState = { distance: 0, refreshing: false };
+
+// The site has no pull to refresh, and the build drops the hook from it.
+const usePull: (enabled: boolean, onRefresh: () => void) => PullState =
+    import.meta.env.MODE === 'app' ? usePullRefresh : () => noPull;
 
 function App() {
     const [route, navigate] = useRoute();
@@ -63,6 +74,12 @@ function App() {
     }
 
     const date = forecastDate(route);
+
+    // Pull to refresh is the app's, for the pages that load on their own. Remounting the Temperature or Storm
+    // Forecast table would drop what Go loaded, and the map uses drags itself.
+    const [refreshKey, setRefreshKey] = useState(0);
+    const pullPage = route === '/' || route === '/daily' || route === '/alerts' || date !== undefined;
+    const pull = usePull(pullPage && currentSetup()?.complete === true, () => setRefreshKey(key => key + 1));
 
     // A saved default can outlive its station if the configured list changes.
     useEffect(() => {
@@ -89,6 +106,15 @@ function App() {
     }, []);
 
     useEffect(() => watchSavedStations(setSavedStations), []);
+
+    // The phone's widget and alerts follow the default station, its given name and the unit.
+    useEffect(() => {
+        if (import.meta.env.MODE === 'app') {
+            setPhoneDisplay(defaultStation, stationName(stationNames, defaultStation, undefined) ?? null, unit).catch(() => {
+                // The widget keeps its last station until the next change reaches it.
+            });
+        }
+    }, [defaultStation, stationNames, unit]);
 
     useEffect(() => watchStationNames(setStationNames), []);
 
@@ -154,22 +180,30 @@ function App() {
             <NavBar
                 route={route}
                 onNavigate={navigate}
-                settings={<SettingsPanel theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} onNavigate={navigate} />}
+                settings={<SettingsPanel theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} />}
             />
-            {route === '/' && <StationPage selected={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
+            {import.meta.env.MODE === 'app' && <PullIndicator {...pull} />}
+            {route === '/' && <StationPage key={refreshKey} selected={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
             {route === '/radar' &&
                 <ErrorBoundary message="The radar page couldn't be loaded.">
                     <Suspense fallback={<main><p>Loading radar…</p></main>}><RadarPage unit={unit} /></Suspense>
                 </ErrorBoundary>}
-            {route === '/alerts' && <AlertsPage station={station} stationNames={stationNames} onNavigate={navigate} />}
-            {route === '/daily' && <DailyForecastPage station={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
-            {date && <ForecastDayPage date={date} station={station} stationNames={stationNames} unit={unit} onNavigate={navigate} />}
-            {forecastOpened && <ForecastPage hidden={route !== '/forecast'} unit={unit} station={station} savedStations={savedStations} />}
+            {route === '/alerts' && <AlertsPage key={refreshKey} station={station} stationNames={stationNames} onNavigate={navigate} />}
+            {route === '/daily' && <DailyForecastPage key={refreshKey} station={station} stationControls={stationControls} unit={unit} onNavigate={navigate} />}
+            {date && <ForecastDayPage key={refreshKey} date={date} station={station} stationNames={stationNames} unit={unit} onNavigate={navigate} />}
+            {forecastOpened && <ForecastPage hidden={route !== '/forecast'} unit={unit} station={station} savedStations={savedStations} stationNames={stationNames} />}
             {snowOpened && <SnowPage route={route} onNavigate={navigate} />}
             {route === '/help' && <HelpPage onNavigate={navigate} />}
             {route === '/terms' && <TermsPage onNavigate={navigate} />}
             {route === '/privacy' && <PrivacyPage onNavigate={navigate} />}
-            <SiteFooter onNavigate={navigate} />
+            {SettingsPage && route === '/settings' &&
+                <Suspense fallback={null}>
+                    <SettingsPage theme={theme} onThemeChange={handleThemeChange} unit={unit} onUnitChange={handleUnitChange} onNavigate={navigate} />
+                </Suspense>}
+            {/* The app's Terms and Privacy are under Settings, and its pages are in the tabs. */}
+            {import.meta.env.MODE === 'app'
+                ? <AppTabs route={route} onNavigate={navigate} />
+                : <SiteFooter onNavigate={navigate} />}
         </>
     );
 }

@@ -22,6 +22,11 @@ export interface SetupState {
     hasWeatherUnderground: boolean;
     hasAmbientWeather: boolean;
     hasWeatherApi: boolean;
+    hasAirNow: boolean;
+    hasMetNorway: boolean;
+    hasPirateWeather: boolean;
+    hasVisualCrossing: boolean;
+    hasTomorrowIo: boolean;
     stations: SetupStation[];
     // The version shown in the Android app, such as 1.3.
     appVersion: string;
@@ -42,6 +47,11 @@ export interface SetupRequest {
     zip: string;
     weatherUndergroundKey: string | null;
     weatherApiKey: string | null;
+    airNowKey: string | null;
+    metNorwayUserAgent: string | null;
+    pirateWeatherKey: string | null;
+    visualCrossingKey: string | null;
+    tomorrowIoKey: string | null;
     stationIds: string[];
     ambientAccounts: SetupAmbientKeys[];
     ambientStations: AmbientStationSetting[];
@@ -66,6 +76,70 @@ export function currentSetup() {
     return setupState;
 }
 
+export interface PhoneSettings {
+    alertsEnabled: boolean;
+    notificationsAllowed: boolean;
+    statusBarEnabled: boolean;
+    morningEnabled: boolean;
+    /** HH:mm in the phone's local time. */
+    morningTime: string;
+}
+
+/**
+ * The widget and background refresh run outside the WebView, so they can't read localStorage: the phone is
+ * told the default station, the name given to it in this app (display only) and the unit whenever they change.
+ */
+export function setPhoneDisplay(stationId: string, stationName: string | null, unit: string) {
+    return window.HybridWebView.InvokeDotNet('SetPhoneDisplay', [stationId, stationName, unit]);
+}
+
+export async function getPhoneSettings() {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet('GetPhoneSettings') as string) as PhoneSettings;
+}
+
+async function setPhoneSetting(method: string, args: string[]) {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet(method, args) as string) as PhoneSettings;
+}
+
+/** Turning any of these on asks Android for permission to notify, if it hasn't been given. */
+export function setAlertNotifications(enabled: boolean) {
+    return setPhoneSetting('SetAlertNotifications', [String(enabled)]);
+}
+
+export function setStatusBar(enabled: boolean) {
+    return setPhoneSetting('SetStatusBar', [String(enabled)]);
+}
+
+export function setMorningSummary(enabled: boolean, time: string) {
+    return setPhoneSetting('SetMorningSummary', [String(enabled), time]);
+}
+
+/** Asks for approximate location once and returns its ZIP code, or why there isn't one. */
+export async function getLocationZip() {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet('GetLocationZip') as string) as { zip: string | null; error: string | null };
+}
+
+/**
+ * Saves this app's choices, setup, the phone settings and the keys to a file in Downloads, encrypted with the password.
+ * The phone adds the keys itself, so they never reach the page, and the password goes no further than the phone and
+ * isn't kept.
+ */
+export async function exportSettings(browser: Record<string, string>, password: string) {
+    const result = await window.HybridWebView.InvokeDotNet('ExportSettings', [JSON.stringify(browser), password]);
+    return JSON.parse(result as string) as { ok: boolean; fileName: string | null; error: string | null };
+}
+
+/** Not ok without an error means the pick was cancelled. The browser part is checked again before it's written. */
+export async function importSettings(password: string) {
+    const result = await window.HybridWebView.InvokeDotNet('ImportSettings', [password]);
+    return JSON.parse(result as string) as { ok: boolean; error: string | null; browser: unknown };
+}
+
+/** The wallpaper's tones on Android 12 and later, else null. */
+export async function getDynamicColors() {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet('GetDynamicColors') as string) as Record<string, string> | null;
+}
+
 export function getSetupState() {
     return window.HybridWebView.InvokeDotNet('GetSetupState').then(result => JSON.parse(result as string) as SetupState);
 }
@@ -86,6 +160,17 @@ export async function listAmbientStations(accounts: SetupAmbientKeys[]) {
 
 export function checkWeatherApi(apiKey: string) {
     return window.HybridWebView.InvokeDotNet('CheckWeatherApi', [apiKey]) as Promise<KeyCheckResult>;
+}
+
+export function checkAirNow(apiKey: string) {
+    return window.HybridWebView.InvokeDotNet('CheckAirNow', [apiKey]) as Promise<KeyCheckResult>;
+}
+
+export type ForecastService = 'MetNorway' | 'PirateWeather' | 'VisualCrossing' | 'TomorrowIo';
+
+/** MET Norway checks the app name and contact typed; the others check a key. */
+export function checkForecastService(service: ForecastService, value: string) {
+    return window.HybridWebView.InvokeDotNet(`Check${service}`, [value]) as Promise<KeyCheckResult>;
 }
 
 export async function saveSetup(request: SetupRequest) {

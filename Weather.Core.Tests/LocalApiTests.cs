@@ -4,11 +4,13 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Weather.Core.Accuracy;
 using Weather.Core.Alerts;
 using Weather.Core.Almanac;
 using Weather.Core.Api;
 using Weather.Core.DailyForecast;
 using Weather.Core.Models;
+using Weather.Core.Nearby;
 using Weather.Core.Snow;
 using Weather.Core.Station;
 using Weather.Server.Controllers;
@@ -88,6 +90,17 @@ public class LocalApiTests
         using var services = Services(OpenMeteoCurrent());
 
         AssertSame(await Stations(services).Get(id), await Ask(services, "/api/station", ("id", id)));
+    }
+
+    [Theory]
+    [InlineData("home")]
+    [InlineData("om-04086")]
+    [InlineData("not/valid")]
+    public async Task StationWeekMatchesTheController(string id)
+    {
+        using var services = Services(OpenMeteoCurrent());
+
+        AssertSame(await Stations(services).GetWeek(id), await Ask(services, "/api/station/history", ("id", id)));
     }
 
     [Theory]
@@ -234,6 +247,46 @@ public class LocalApiTests
 
     [Theory]
     [InlineData("not/valid")]
+    [InlineData("home")]
+    [InlineData("om-04086")]
+    public async Task AccuracyMatchesTheController(string station)
+    {
+        using var services = Services("{}");
+        var controller = new AccuracyController(services.GetRequiredService<AccuracyService>());
+
+        AssertSame(await controller.Get(station), await Ask(services, "/api/accuracy", ("station", station)));
+    }
+
+    [Theory]
+    [InlineData("/api/nowcast", "not/valid")]
+    [InlineData("/api/nowcast", "home")]
+    [InlineData("/api/air", "not/valid")]
+    [InlineData("/api/air", "home")]
+    [InlineData("/api/aurora", "not/valid")]
+    [InlineData("/api/aurora", "home")]
+    [InlineData("/api/rivers", "not/valid")]
+    [InlineData("/api/rivers", "home")]
+    public async Task NearbyMatchesTheController(string path, string station)
+    {
+        using var services = Services("{}");
+        var controller = new NearbyController(
+            services.GetRequiredService<NowcastService>(),
+            services.GetRequiredService<AirQualityService>(),
+            services.GetRequiredService<AuroraService>(),
+            services.GetRequiredService<RiverService>());
+        var response = await Ask(services, path, ("station", station));
+
+        switch (path)
+        {
+            case "/api/nowcast": AssertSame(await controller.GetNowcast(station), response); break;
+            case "/api/air": AssertSame(await controller.GetAir(station), response); break;
+            case "/api/aurora": AssertSame(await controller.GetAurora(station), response); break;
+            default: AssertSame(await controller.GetRivers(station), response); break;
+        }
+    }
+
+    [Theory]
+    [InlineData("not/valid")]
     [InlineData("KMETEST1")]
     [InlineData("home")]
     public async Task AlmanacMatchesTheController(string station)
@@ -312,7 +365,23 @@ public class LocalApiTests
         Assert.Equal(expected, await check.CheckWeatherUndergroundAsync("a key"));
         Assert.Equal(expected, await check.CheckAmbientWeatherAsync("a key", "another"));
         Assert.Equal(expected, await check.CheckWeatherApiAsync("a key"));
+        Assert.Equal(expected, await check.CheckAirNowAsync("a key"));
+        Assert.Equal(expected, await check.CheckPirateWeatherAsync("a key"));
+        Assert.Equal(expected, await check.CheckVisualCrossingAsync("a key"));
+        Assert.Equal(expected, await check.CheckTomorrowIoAsync("a key"));
+        Assert.Equal(expected, await check.CheckMetNorwayAsync("TestApp/1.0 test@example.com"));
         Assert.Contains("apiKey=a%20key", http.Requests[0].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task MetNorwaysCheckSendsTheTypedUserAgent()
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await new KeyCheck(http, TestData.Options()).CheckMetNorwayAsync("TestApp/1.0 test@example.com");
+
+        Assert.Equal("TestApp/1.0 test@example.com", string.Join(' ', http.Requests[0].Headers.GetValues("User-Agent")));
+        Assert.Contains("lat=43.9281&lon=-69.9656", http.Requests[0].RequestUri!.Query);
     }
 
     [Fact]

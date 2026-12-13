@@ -35,6 +35,51 @@ export function MapPinIcon() {
     );
 }
 
+export function HomeIcon() {
+    return (
+        <Icon>
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 9.5V21h14V9.5" />
+            <path d="M10 21v-6h4v6" />
+        </Icon>
+    );
+}
+
+export function CalendarIcon() {
+    return (
+        <Icon>
+            <rect x="3" y="4" width="18" height="17" rx="2" />
+            <path d="M3 9h18M8 2v4M16 2v4" />
+        </Icon>
+    );
+}
+
+export function MapIcon() {
+    return (
+        <Icon>
+            <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
+            <path d="M9 4v14M15 6v14" />
+        </Icon>
+    );
+}
+
+export function ThermometerIcon() {
+    return (
+        <Icon>
+            <path d="M14 14.76V4.5a2 2 0 0 0-4 0v10.26a4 4 0 1 0 4 0z" />
+        </Icon>
+    );
+}
+
+export function SnowflakeIcon() {
+    return (
+        <Icon>
+            <path d="M12 2v20M4.2 7l15.6 10M4.2 17 19.8 7" />
+            <path d="m9 4 3 2 3-2M9 20l3-2 3 2" />
+        </Icon>
+    );
+}
+
 export function MenuIcon() {
     return (
         <Icon>

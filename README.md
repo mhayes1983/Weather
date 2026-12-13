@@ -6,12 +6,13 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 
 ## Features
 
-- Station page with current conditions, trends and 24-hour charts, refreshed every minute, with cards and charts you can reorder and collapse
-- Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast
+- Station page with current conditions, trends, wet bulb, estimated cloud base and degree days, and 24-hour charts with a 7-day view, refreshed every minute, with cards and charts you can reorder and collapse (the Almanac and Outdoor air cards collapse but stay in place)
+- Almanac for yesterday, today and tomorrow: high, low, precipitation and snow against the normal and the record, sunrise, sunset, hours of daylight and how they've changed, moon times and phase, and the tides near the coast, river levels at the nearest NWS gauges, and an aurora line when it might be seen
+- Rain or snow starting or easing in the next hour, and outdoor air quality from AirNow or Open-Meteo's model
 - Active National Weather Service alerts for the selected station, with a page listing them all
 - Daily Forecast page for the selected station, with hourly detail, descriptions, sun and moon times, and the NWS forecasters' discussion
-- Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, or lightning with warnings
-- Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column
+- Maps page: a zoomable US map of radar, precipitation type, temperature, wind, clouds, lightning with warnings or snow depth, or outlooks for 3-day precipitation, winter storm impacts, severe storms, hurricanes (while one is active) and smoke
+- Temperature Forecast: side-by-side lows and highs from each source for the next 16 days, with a consensus column, and how Open-Meteo's models did at the station over the last week
 - Orange for 6°F or more above normal, blue for 6°F or more below, against normals from the nearest official NWS climate site, or else the nearest climate station
 - Storm Forecast: each source's snow, rain, strongest gust and snow depth for one storm's dates across several towns, with averages, timing, reports, alerts and an outage risk guide
 - Find a station by ZIP code or ID and keep it in that browser
@@ -19,7 +20,8 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - Several Ambient Weather stations, from one or more accounts, each with its own name and ZIP code, and a Rename button that names any station in that browser
 - Settings for °F/°C and Auto, Light and Dark themes, with Auto following the device
 - ZIP code search
-- Usable on a phone, and as an Android app
+- Station lookups and looked-up stations limited per address, to protect the shared Weather Underground allowance
+- Usable on a phone, and as an Android app with a home screen widget, alert notifications, the temperature in the status bar, a morning summary, pull to refresh, Use my location in setup, settings export and import, and Material You colours
 
 ## Forecast sources
 
@@ -44,10 +46,20 @@ The Temperature Forecast and Storm Forecast tables use the same short names, set
 | NCM-I | [NewsCenter Maine](https://www.newscentermaine.com/10-day), Bangor 10-Day | 10 | No |
 | WU | Weather Underground | 6 | Yes, a personal weather station key |
 | NWS | [National Weather Service](https://www.weather.gov/documentation/services-web-api) | About 7 | No |
+| MET | [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation), hourly then 6-hourly | About 9 | No, but an app name and contact (`MetNorway:UserAgent`) |
+| PW | [Pirate Weather](https://pirateweather.net/) | 7 | Yes, free |
+| VC | [Visual Crossing](https://www.visualcrossing.com/weather-api/) | 2 without a key, 15 with one | Optional, free |
+| TMRW | [Tomorrow.io](https://www.tomorrow.io/weather-api/) | 5 | Yes, free |
+
+MET, PW, VC and TMRW are read once per location for both tables. Their Storm Forecast rows have snow, rain and gusts, except MET, which has rain only. Without a key, Visual Crossing still gives storm totals for 15 days.
 
 The Storm Forecast page also uses WAPI ([WeatherAPI.com](https://www.weatherapi.com/), 3 days on the free plan, needs a key), and has manual rows for NCM, WMTW and WGME, whose snow totals are only published as map images. Its reports come from NWS Local Storm Reports via the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/).
 
+The Station page's next-hour line uses Open-Meteo's 15-minute forecast, its outdoor air uses [AirNow](https://docs.airnowapi.org/) (needs a free key) or [Open-Meteo's air quality model](https://open-meteo.com/en/docs/air-quality-api), its aurora line uses NOAA's [Space Weather Prediction Center](https://www.swpc.noaa.gov/), and its river levels come from the NWS [National Water Prediction Service](https://water.noaa.gov/). Only AirNow needs a key.
+
 Normal lows and highs, and the almanac's records, come from [ACIS](https://www.rcc-acis.org/). Moon data comes from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api), tides from [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/), and ZIP codes are looked up with [Zippopotam](https://www.zippopotam.us/). None of them need a key.
+
+The Temperature Forecast's "How the models have done" card uses Open-Meteo's [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api), which keeps each model's past forecasts, so it needs no key and nothing is stored here.
 
 Cells stay blank past the end of a source's range. The NCM columns only appear for Maine ZIP codes. If a source fails, its column shows an error and the rest of the table still loads.
 
@@ -67,7 +79,9 @@ You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.j
    dotnet user-secrets set "Weather:WeatherUnderground:ApiKey" "YOUR_KEY" --project Weather.Server
    ```
 
-   Optionally, add a [WeatherAPI.com](https://www.weatherapi.com/) key for its Storm Forecast row the same way, as `Weather:WeatherApi:ApiKey`.
+   Optionally, add a [WeatherAPI.com](https://www.weatherapi.com/) key for its Storm Forecast row the same way, as `Weather:WeatherApi:ApiKey`, and an [AirNow](https://docs.airnowapi.org/) key for measured outdoor air quality as `Weather:AirNow:ApiKey`. Without AirNow, the Station page shows Open-Meteo's modelled air quality.
+
+   For more forecast columns, add [Pirate Weather](https://pirateweather.net/) (`Weather:PirateWeather:ApiKey`), [Tomorrow.io](https://www.tomorrow.io/weather-api/) (`Weather:TomorrowIo:ApiKey`) and, for 15 days instead of 2, [Visual Crossing](https://www.visualcrossing.com/weather-api/) (`Weather:VisualCrossing:ApiKey`) keys. MET Norway needs no key, but its terms ask each app to name itself with a contact, so its column waits for `Weather:MetNorway:UserAgent`, such as `WeatherTable/1.0 you@example.com`.
 
 3. Create an API key and an application key on your [AmbientWeather.net account page](https://ambientweather.net/account), then add them. Without both, the station page asks for keys and the forecast table still works. Every station on the account appears; to name them, give them ZIP codes or add more accounts, see [Your Ambient Weather stations](#your-ambient-weather-stations).
 
@@ -93,10 +107,10 @@ Each push to `master` builds a container image and publishes it to `ghcr.io/mhay
 
 1. If the GitHub package is private, make it public or add `ghcr.io` credentials under Apps > Configuration > Manage Container Registries on the NAS.
 2. In TrueNAS, go to Apps > Discover Apps > Install via YAML and paste `deploy/truenas-compose.yaml`.
-3. Replace the three key placeholders with your Weather Underground and Ambient Weather keys, on the NAS only. The WeatherAPI.com key, a second Ambient Weather account and station names and ZIP codes are optional and commented out.
+3. Replace the three key placeholders with your Weather Underground and Ambient Weather keys, on the NAS only. The WeatherAPI.com, AirNow and extra forecast keys, MET Norway's app name and contact, a second Ambient Weather account and station names and ZIP codes are optional and commented out.
 4. Open `http://<nas-ip>:8085`.
 
-To update, redeploy the app, which pulls the latest image. The site serves plain HTTP, and it accepts any Weather Underground station ID, which uses your shared API limit. Keep it on your own network and use a VPN such as Tailscale for outside access.
+To update, redeploy the app, which pulls the latest image. The site serves plain HTTP, and it accepts any Weather Underground station ID, which uses your shared API limit. Lookups and looked-up stations are limited per IP address, but ZIP codes on the Temperature and Storm Forecast tables aren't, and each new one uses the Weather Underground forecast. Keep it on your own network and use a VPN such as Tailscale for outside access.
 
 ## Daily Forecast
 
@@ -128,14 +142,25 @@ The Maps page shows one map type at a time over an OpenStreetMap map, with Maine
 - **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust.
 - **Clouds:** GOES infrared satellite from NOAA nowCOAST.
 - **Lightning & warnings:** strike density from nowCOAST, under the current NWS warnings.
+- **Snow depth:** the NOHRSC snow analysis, updated about daily.
+
+Outlooks, each with a key read from the service's own legend:
+
+- **Rain & snow, 3 days:** the WPC quantitative precipitation forecast for days 1 to 3, as water.
+- **Winter storms:** the WPC Winter Storm Severity Index for days 1 to 3. NDFD snowfall, which was planned, isn't published as a map service, so this takes its place.
+- **Severe storms:** the SPC day 1 categorical convective outlook.
+- **Hurricanes:** NHC forecast cones, tracks, points and watches and warnings. The button appears only when one identify call finds an active cone.
+- **Smoke:** NOAA's near-surface smoke forecast for the current hour.
 
 The browser loads these images, and the wind reports, directly from NOAA and OpenStreetMap, so the page needs no key and no server code.
+
+At 720px and below the map fills the screen: a button on the map, named for the type shown, opens the map types, and the time slider, area buttons and Play sit over its bottom edge.
 
 ## Storm Forecast
 
 Compares each source's forecast for one storm's dates across several towns, starting with those in `SnowTowns`. A toggle switches between four views: Snow, Rain (liquid, including melted snow), Wind (strongest gust) and Depth (modelled snow on the ground). Each has averages with the sources' spread, and all but Depth have manual rows for TV outlets, each source's storm timing, measured reports and the towns' alerts for that view. Snow adds NWS ice, a snow-to-liquid ratio and a mixed-precipitation flag, and an outage risk badge shows in every view.
 
-TV outlets publish their totals only as map images, so their rows are typed in and kept in that browser. Selecting a source in Storm timing, or a model in Depth, opens its forecast period by period for one town. The page loads only when you press Go, which fetches every view at once, and its address then holds the dates, towns and view, so it can be shared.
+TV outlets publish their totals only as map images, so their rows are typed in and kept in that browser. Selecting a source in Storm timing, or a model in Depth, opens its forecast period by period for one town. The page loads only when you press Go, which fetches every view at once, and its address then holds the dates, towns and view, so it can be shared. At 720px and below, Go folds the dates and towns into a one-line summary with **Edit dates and towns**, and the view toggle stays pinned at the top. Each view's notes fold under an **About** heading.
 
 ## Your Ambient Weather stations
 
@@ -161,6 +186,8 @@ The station page has a dropdown for other Weather Underground stations, listed u
 Other stations are fetched only while selected, and results are cached so they don't use up the key's limits, reported as 1,500 calls a day and 30 a minute. Readings a station doesn't report are left out, and its charts cover the current day rather than the last 24 hours.
 
 Type a ZIP code or Weather Underground station ID into **Find a station** to add one. A ZIP code picks the closest station that has reported in the last hour and is sending a temperature. Added stations stay in that browser's dropdown, and the ✕ button removes one. The list holds 20 stations, and when it's full you need to remove one before adding another.
+
+To protect the shared Weather Underground limit, the site allows each address 10 lookups and 30 new looked-up stations an hour (`RateLimits`). A station counts once an hour however often its pages are opened, and configured, Ambient Weather and Open-Meteo stations never count, nor do Open-Meteo lookups. Over a limit, the page says how long to wait. Addresses are told apart by IP (an IPv6 address by its /64), so a reverse proxy in front of the site, or a Docker setup that hides client addresses, would put everyone under one limit.
 
 Select a station and click its star to make it your default. It then opens on every visit to the site in that browser, and it's saved only in that browser, with no accounts or server storage. Clicking the star again goes back to the home station.
 
@@ -188,9 +215,21 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `FreeSourceCacheMinutes` | 60 | How long to keep results from sources without a key |
 | `ErrorRetryMinutes` | 5 | How long to wait before retrying a failed source |
 | `AlertCacheMinutes` | 2 | How long to keep a station's alerts |
+| `RateLimits:LookupsPerWindow` | 10 | Station lookups each IP address may make per window |
+| `RateLimits:NewStationsPerWindow` | 30 | Looked-up Weather Underground stations each IP address may open per window, each counted once |
+| `RateLimits:WindowMinutes` | 60 | The window, in minutes. `RateLimits:Enabled` false turns the limits off |
+| `WeekHistoryTimeoutSeconds` | 60 | How long to wait for a station's 7-day history, which for Ambient Weather is about 7 calls at one a second |
 | `WeatherUnderground:CacheMinutes` | 60 | How long to keep Weather Underground results |
 | `WeatherApi:ForecastDays` | 3 | Days WeatherAPI.com forecasts on its free plan |
 | `WeatherApi:CacheMinutes` | 60 | How long to keep WeatherAPI.com results |
+| `AirNow:ApiKey` | none | AirNow key for measured outdoor air quality; keep it in user-secrets |
+| `AirNow:CacheMinutes` | 60 | How long to keep AirNow results |
+| `MetNorway:UserAgent` | none | An app name and contact for MET Norway, which its terms require. Its column says "Needs setup" until it's set |
+| `MetNorway:CacheMinutes` | 60 | How long to keep MET Norway results |
+| `PirateWeather:ApiKey` | none | Pirate Weather key; keep it in user-secrets |
+| `VisualCrossing:ApiKey` | none | Optional Visual Crossing key, for hourly detail on all 15 days; keep it in user-secrets |
+| `TomorrowIo:ApiKey` | none | Tomorrow.io key; keep it in user-secrets |
+| `PirateWeather:CacheMinutes`, `VisualCrossing:CacheMinutes`, `TomorrowIo:CacheMinutes` | 60 | How long to keep each one's results. Each call serves both tables |
 | `SnowTowns` | See file | Towns the Storm Forecast page starts with, in column order |
 | `AmbientWeather:MacAddress` | None | Device to use as the home station. Otherwise the first account's first device is home |
 | `AmbientWeather:Accounts` | None | More Ambient Weather accounts, each with an `ApiKey` and `ApplicationKey`. Every device on every account is shown |
@@ -232,7 +271,23 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 ## Android app
 
-`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather and WeatherAPI.com keys, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station.
+`Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io keys and MET Norway's app name and contact, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station. **Use my location** fills in the ZIP code: it asks for approximate location once, and Android's geocoder turns it into a ZIP code. The location isn't kept, and because it's approximate it can land in a neighbouring ZIP code near a boundary, so check the one it fills in. To find the nearest Weather Underground station, search that ZIP code under **Change station**.
+
+The app's pages are in a bar along the bottom (Station, Daily, Maps, Temps and Storm), in place of the site's menu, and the gear in the top bar opens a Settings page with sections for Display (theme and °F/°C), Notifications, Backup, Data & keys and About (Help, Terms, Privacy and the version).
+
+A home screen widget shows the default station's temperature and sky, today's high and low and the time of the reading, and opens the app when tapped. The **Notifications** section of Settings has three switches, all off at first and all for the default station:
+
+- **Alert notifications** posts each new NWS alert once. An update of an alert already shown stays quiet, while an upgrade, such as a watch becoming a warning, notifies.
+- **Temperature in status bar** shows the temperature with °F or °C in the status bar as a silent notification, with today's high and low and the time read when pulled down.
+- **Morning summary** posts today's sky, high and low, any snow or likely precipitation, and the alerts, around a time you choose (7:00 at first).
+
+The widget, alerts and status bar follow the default station, any name you give it and the °F/°C setting. While any of them is in use, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the last values and their time, and posts nothing, so it never looks like "no alerts". The morning summary is its own daily job, timed in the phone's time zone so a clock change doesn't move it. A failed forecast or alert check is tried again about 3 and 9 minutes later, after the app's short cache of the failure has expired. After that it posts what it has: an earlier forecast for today if the app has one, saying so, and "Alerts couldn't be checked" rather than leaving alerts out. Only those few values, the alert IDs already shown and the three settings are kept, in the app's preferences.
+
+**Export settings**, in the **Backup** section, asks for a password (8 characters or more, typed twice) and saves a file encrypted with it (AES-256-GCM, with the key from PBKDF2-SHA256) to Downloads (Android 10 and later) with your stations, the names you've given them, the default station, card and chart layouts, storm towns and manual rows, theme, unit, setup's ZIP code and station choices, and the Notifications switches. It holds the keys too (the Ambient Weather accounts and MET Norway's User-Agent with them), so another phone, or this one after a reinstall, is set up in one step; they're read and written by the app itself and never reach the page. The password isn't kept, so a forgotten one can't be recovered. **Import settings** asks for the password, then reads the file back, checking all of it before anything changes. The file's keys replace the phone's, a key it doesn't have stays, and its Ambient Weather accounts are added to the phone's, which stay as they are. Every file is encrypted; one without a password is refused. A file with keys but no setup can only be imported on a phone that has been set up, and if the phone can't save the keys, the ones already written are put back and nothing else changes. Ambient Weather device IDs come from each account's key, so the file's station names, ZIP codes and home choice apply only to devices on the same account. The phone's own settings for its other devices stay, and another account's home choice never replaces this phone's.
+
+On Android 12 and later, the Auto theme takes its colours from the wallpaper (Material You): the background, cards, borders, text and switches. Light and Dark keep the app's own colours, as does the website.
+
+Pulling down from the top of the Station, Daily Forecast and Alerts pages loads them again. That gets any reading newer than a minute and checks alerts again after two minutes, but forecasts keep the copy the app already has (up to an hour), as they do on the site, so pulling doesn't spend extra calls on them. The Temperature and Storm Forecast tables don't take part, because reloading would drop what **Go** loaded.
 
 With the phone attached by USB:
 
@@ -264,6 +319,28 @@ Returns the station's active alerts, most severe first. The `station` value is o
 
 Returns the NWS Area Forecast Discussion for the station's forecast office, or none when it can't be loaded. It returns 404 for a badly formed station ID.
 
+`GET /api/accuracy?station=KMESCARB113`
+
+Returns how each Open-Meteo model's morning lows and afternoon highs, forecast 1 to 3 and 4 to 7 days ahead, compared with the station's readings, taken once an hour, over up to the last 7 whole days: the mean error in °F and its bias (above 0 is warm). `dates` lists the days scored. Weather Underground's history reaches back only 7 days, so its oldest day is often left out. It uses Open-Meteo's Previous Runs API and the station's history, so a modelled station or one without a week of history returns an error status. It returns 404 for a badly formed station ID.
+
+`GET /api/nowcast?station=KMESCARB113`
+
+Returns whether rain or snow starts, eases or continues in the next hour (`kind`: None, Starting, Stopping or Continuing), what and how heavy, and when, in local time with its offset. From Open-Meteo's 15-minute forecast.
+
+`GET /api/air?station=KMESCARB113`
+
+Returns the outdoor US AQI, its category and main pollutant, from AirNow when a key is set and a monitor reports for the area, otherwise from Open-Meteo's model (`modelled` true), plus Open-Meteo's next 24 hours and AirNow's forecast by date.
+
+`GET /api/aurora?station=KMESCARB113`
+
+Returns tonight's highest forecast Kp (8pm to 4am local solar time), the Kp the station's magnetic latitude usually needs to see the aurora on the horizon, whether that's reached, and at night OVATION's chance in view, from NOAA SWPC.
+
+`GET /api/rivers?station=KMESCARB113`
+
+Returns up to three NWS river gauges within 25 miles, nearest first: level, flow, flood category, flood stages and the highest forecast point still to come, with distances but never coordinates. From the National Water Prediction Service.
+
+Each of these four returns 404 for a badly formed station ID, and an error status when it can't be loaded, which the page hides.
+
 `GET /api/almanac?station=KMESCARB113`
 
 Returns yesterday, today and tomorrow, each with the high, low, precipitation and snow against the normal and record, sun and moon times, daylight, and tides where there's a station nearby. It names the climate and tide stations so the page can credit them. It returns 404 for a badly formed station ID.
@@ -271,6 +348,8 @@ Returns yesterday, today and tomorrow, each with the high, low, precipitation an
 `GET /api/stations/lookup?q=04086`
 
 Finds a station by ZIP code or ID. It returns 400 for a badly formed value, 404 when nothing has reported in the last hour, and 503 when Weather Underground can't be reached or no key is set.
+
+On the site, this and any endpoint naming a looked-up Weather Underground station (`id` or `station`) return 429 with `Retry-After` and a problem detail once an address passes its limit (see Settings). The app has no limits.
 
 `GET /api/stations/lookup?q=04086&source=open-meteo`
 
@@ -284,7 +363,11 @@ Lists the stations for the dropdown: your home station, then any other Ambient W
 
 Returns a station's current readings and history. The `id` value is optional and defaults to your home station. All temperatures are in °F. It returns 404 for a badly formed station ID.
 
-`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds Open-Meteo's `conditions` and `icon` for the station's location, or null when they aren't available.
+`modelled` is true when the values come from Open-Meteo rather than a station, and `historyMaxGapMinutes` is the longest gap between history points that charts should join. `sky` holds Open-Meteo's `conditions` and `icon` for the station's location, or null when they aren't available. `derived` holds the wet bulb, estimated cloud base and degree days, or null when the station isn't reporting.
+
+`GET /api/station/history?id=KMESCARB113`
+
+Returns a station's last 7 days: 5-minute readings for Ambient Weather, hourly for Weather Underground and Open-Meteo. It's separate so the page's minute refresh stays small, and returns 404 for a badly formed station ID.
 
 `GET /api/snow/towns`
 
@@ -300,39 +383,16 @@ Ideas not yet built, roughly grouped. Effort is S (under a day), M (a few days) 
 
 ### From data already fetched
 
-- Derived readings: wet bulb, heating and growing degree days, estimated cloud base (S)
-- A measured sky for the home station, comparing solar radiation with the clear-sky maximum (M)
-- 7-day station history: Weather Underground's `hourly/7day` and `dailysummary/7day`, or seven paged Ambient Weather calls (M)
-- Rain in the next hour, from Open-Meteo `minutely_15` (S–M)
-- Forecast accuracy for Open-Meteo models, using its Previous Runs API against the station's readings, with no database (L)
-
-### Free APIs
-
-- Air quality: Open-Meteo Air Quality (modelled, no key) and EPA AirNow (observed, free key) (S–M)
-- River level and flow for the Androscoggin from USGS Water Services or NWS NWPS, with flood stages (M)
-- Aurora outlook from NOAA SWPC's Kp index (S)
-- More map layers: NOHRSC snow depth, NDFD snowfall, WPC rainfall, SPC outlooks, NHC storm cones, HRRR smoke (S each)
-- More forecast columns: MET Norway (no key, needs an identifying User-Agent), Pirate Weather, Visual Crossing, Tomorrow.io (S each)
+- A measured sky from a station's solar sensor. Tried in version 2 and removed: the home station's sensor never read more than about half of a clear sky, even at midday in December, so a fixed clear-sky threshold called sunny days Cloudy. It would need calibrating to each sensor (M)
 
 ### Android app
 
-- Home screen widget with the temperature, sky, today's high and low and the time updated (M–L)
-- NWS alert notifications for the default station (M)
 - Notifications when station readings cross thresholds: frost, gusts, rain starting, lightning, leaks, low batteries (M)
-- Temperature in the status bar (S after the widget)
 - App shortcuts to Maps, Daily and Storm (S)
-- Pull to refresh (S)
-- Morning summary notification (S after notifications)
-- Use my location in setup to find the ZIP and nearest station (M)
-- Export and import settings, never keys (S–M)
-- Material You colours in the Auto theme (M)
-
-The widget and notifications poll in the background and need their last values kept, so the rules on polling and in-memory caching would need changing first.
 
 ### Site
 
 - Installable site (PWA), which needs HTTPS in front of the TrueNAS container (S)
-- Rate limiting on station lookups, needed before the site could leave a private network (M)
 
 ## Data use
 

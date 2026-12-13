@@ -10,7 +10,7 @@ function TermsPage({ onNavigate }: TermsPageProps) {
         <main className="prose">
             <header>
                 <h1>Terms of Use</h1>
-                <p className="location">Effective November 27, 2026</p>
+                <p className="location">Effective December 13, 2026</p>
             </header>
 
             <p>
@@ -33,7 +33,7 @@ function TermsPage({ onNavigate }: TermsPageProps) {
             <p>Please don't:</p>
             <ul>
                 <li>scrape the site or call its API with automated tools</li>
-                <li>send repeated requests that could use up its limited allowance with data providers</li>
+                <li>send repeated requests that could use up its limited allowance with data providers, including working around its limits on station lookups</li>
                 <li>try to disrupt the site or reach parts of it that aren't offered to you</li>
                 <li>republish its data or present it as your own</li>
             </ul>
@@ -44,14 +44,17 @@ function TermsPage({ onNavigate }: TermsPageProps) {
                 and remains subject to their own terms. This includes Open-Meteo data
                 under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, map data
                 from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and Weather Underground
-                data for personal, non-commercial use. We don't control these providers, and they can change or withdraw their
+                data for personal, non-commercial use. MET Norway's data is also under CC BY 4.0, and Visual Crossing's is
+                credited as its terms require. We don't control these providers, and they can change or withdraw their
                 data at any time. Links to other sites are provided for convenience only.
             </p>
 
             <h2>The Android app</h2>
             <p>
-                These terms also apply to the Android app. Any Weather Underground, Ambient Weather or WeatherAPI.com keys you enter, for any number of accounts, are your
-                own, and your use of them is subject to those providers' terms and limits. The app doesn't use the site's
+                These terms also apply to the Android app. Any Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing or Tomorrow.io
+                keys you enter, for any number of accounts, and the app name and contact you give MET Norway, are your own, and
+                your use of them is subject to those providers' terms and limits. Settings files you export hold your keys, encrypted with your password, and are yours to keep
+                safe, along with the password. The app doesn't use the site's
                 allowance with data providers.
             </p>
 

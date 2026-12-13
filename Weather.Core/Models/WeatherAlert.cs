@@ -8,7 +8,8 @@ public sealed record WeatherAlert(
     string? Description,
     string? Instruction,
     string? Starts,
-    string? Ends);
+    string? Ends,
+    IReadOnlyList<string>? Replaces = null);
 
 public sealed record AlertReport(
     string StationName,
