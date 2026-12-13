@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and later: the wallpaper's accent, dark enough for light dialogs. MAUI's default purple was hard to read on dialogs such as the WebView's date picker, whose buttons use these. -->
+<!-- Android 12 and later: the wallpaper's accent, dark enough for light dialogs. MAUI's default purple was hard to read on dialogs such as the WebView's date picker, whose buttons use the accent. colorPrimary is left to MAUI, because the status bar takes its look from it. -->
 <resources>
-    <color name="colorPrimary">@android:color/system_accent1_600</color>
     <color name="colorAccent">@android:color/system_accent1_600</color>
 </resources>
