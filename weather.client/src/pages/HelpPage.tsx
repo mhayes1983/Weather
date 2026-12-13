@@ -26,7 +26,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 the station has them. The Temperature card shows the highest and lowest readings over the same period as the
                 charts, with the time of each, and the pressure trend is the change over the last 3 hours: steady is under
                 0.02 inHg, and rapid is 0.06 inHg or more. Select a card's or chart's title to collapse or expand it, and drag its ⠿ handle (or focus it and
-                use the arrow keys) to move it. Your layout is saved in this browser and applies to every station. The description of the sky beside the temperature is modelled by Open-Meteo for
+                use the arrow keys) to move it. The Almanac and Outdoor air cards collapse the same way but stay where they are. Your layout is saved in this browser and applies to every station. The description of the sky beside the temperature is modelled by Open-Meteo for
                 the station's area, so it can occasionally differ from what the station measures.
             </p>
             <p>
@@ -96,7 +96,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 The <RouteLink route="/daily" onNavigate={onNavigate}>Daily Forecast</RouteLink> page shows 16 days for the
                 selected station. Select a day to see its hourly forecast, sun and moon times, and a written description where
-                one is available. Written descriptions cover about the first 7 days.
+                one is available. Written descriptions cover about the first 7 days. Today's sky and icon describe the hours
+                still to come, so a sunny afternoon after a cloudy morning shows as sunny, and after sunset they describe the night.
             </p>
             <p>
                 Below the days, <strong>Forecasters' discussion</strong> opens the latest Area Forecast Discussion from the
@@ -114,7 +115,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 The <RouteLink route="/radar" onNavigate={onNavigate}>Maps</RouteLink> page shows a US weather map you can drag
                 and zoom. The buttons above the map switch between one map type at a time, grouped into what's happening now and
-                outlooks:
+                outlooks. On a phone the map fills the screen: the button at its top, named for the map shown, opens the map types, and the time
+                slider, areas and Play sit along its bottom:
             </p>
             <ul>
                 <li><strong>Radar</strong>: precipitation intensity. Snow can look weaker than it is.</li>
@@ -213,7 +215,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             </ul>
             <p>The rest works the same way in each view:</p>
             <ul>
-                <li>Choose the storm's start and end dates (up to 7 days) and press <strong>Go</strong>. Totals cover midnight to midnight on each date.</li>
+                <li>Choose the storm's start and end dates (up to 7 days) and press <strong>Go</strong>. Totals cover midnight to midnight on each date. On a phone the dates and towns fold away after Go, leaving a summary and the view switch at the top; <strong>Edit dates and towns</strong> opens them again.</li>
+                <li>Notes on how each view's numbers are worked out sit under <strong>About these totals</strong> (or gusts, or snow depth), and the timing and reports sections have their own; select one to read it.</li>
                 <li>The towns start as Kittery, Portland, Brunswick, Lewiston, Bethel, Rockland and Bangor. Remove any, or add up to 8 ZIP codes. Your choice is saved in this browser.</li>
                 <li>Where a forecast's text gives a range, such as "1 to 3 inches" from NWS or Weather Underground, it fills Low and High. Other sources give one amount, shown in both.</li>
                 <li>≥ marks a forecast that doesn't cover all of your dates, so it's a minimum. That happens when a forecast ends first, such as WeatherAPI.com's 3 days, or when it has dropped hours already past, as NWS and Weather Underground do with today. The averages leave these out.</li>
