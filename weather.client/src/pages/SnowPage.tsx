@@ -5,6 +5,7 @@ import {
 } from '../api/snow';
 import { isApp } from '../appBridge';
 import AlertPanel from '../components/AlertPanel';
+import AboutNote from '../components/AboutNote';
 import ColumnFilters from '../components/ColumnFilters';
 import DepthTable from '../components/DepthTable';
 import SnowReports from '../components/SnowReports';
@@ -519,8 +520,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                         </ul>}
                     <div className="table-filters">
                         <ColumnFilters columns={filterRows} hidden={hiddenRows} onToggle={handleToggleRow} />
-                    </div>
-                    <p className="table-note">
+                        <AboutNote summary={view === 'snow' || view === 'rain' ? 'About these totals' : view === 'wind' ? 'About these gusts' : 'About snow depth'}>
                         {view === 'snow' &&
                             <>Totals cover midnight to midnight on each date. Where a forecast gives a range, it fills Low and High; otherwise
                             both show the same amount. ≥ marks a forecast that doesn't cover all of these dates, which the averages leave out.
@@ -536,7 +536,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                         {view === 'depth' &&
                             <>Snow on the ground as Open-Meteo's models work it out from their own snow and melt. It's modelled, never measured,
                             and only some models give it. Select a model for its hour-by-hour depth in {shownTowns[0]?.name ?? 'the first town'}.</>}
-                    </p>
+                        </AboutNote>
+                    </div>
                     {(view === 'snow' || view === 'rain') && manual &&
                         <SnowTable
                             // Snow and Rain share this table, and its manual inputs are uncontrolled with the same row

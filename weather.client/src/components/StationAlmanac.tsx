@@ -69,9 +69,9 @@ function presentRows(rows: [string, string | null][]): [string, string][] {
     return rows.filter((row): row is [string, string] => row[1] !== null);
 }
 
-function SkyGroup({ title, rows }: { title: string; rows: [string, string][] }) {
+function SkyGroup({ title, rows, wide = false }: { title: string; rows: [string, string][]; wide?: boolean }) {
     return (
-        <div>
+        <div className={wide ? 'almanac-sky-wide' : undefined}>
             <h3>{title}</h3>
             <dl>
                 {rows.map(([label, value]) =>
@@ -111,7 +111,7 @@ function AlmanacSkyTimes({ sky, tides }: { sky: AlmanacSky | null; tides: Tide[]
         <div className="almanac-sky">
             {sunRows.length > 0 && <SkyGroup title="Sun" rows={sunRows} />}
             {moonRows.length > 0 && <SkyGroup title="Moon" rows={moonRows} />}
-            {tideRowsShown.length > 0 && <SkyGroup title="Tides" rows={tideRowsShown} />}
+            {tideRowsShown.length > 0 && <SkyGroup title="Tides" rows={tideRowsShown} wide />}
         </div>
     );
 }

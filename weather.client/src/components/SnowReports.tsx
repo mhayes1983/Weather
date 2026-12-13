@@ -1,6 +1,7 @@
 import type { SnowReportTable } from '../api/snow';
 import { dayLabel, localDayTime } from '../snowTiming';
 import { formatAmount, reportTowns, type StormView } from '../stormViews';
+import AboutNote from './AboutNote';
 
 interface SnowReportsProps {
     view: StormView;
@@ -62,19 +63,19 @@ function SnowReports({ view, reports, error, names }: SnowReportsProps) {
                 </div>
             )}
             {reports && towns.length > 0 && view === 'rain' &&
-                <p className="table-note">
+                <AboutNote summary="About these reports">
                     Rain totals sent to the National Weather Service by spotters, the public and its own observers, within {reports.radiusMiles} miles
                     of each town{reports.rainSince && ` since ${dayLabel(reports.rainSince)}`}, newest first, from
                     the <a href="https://mesonet.agron.iastate.edu/lsr/">Iowa Environmental Mesonet</a>. It's what has already fallen,
                     whatever dates you chose, which shows how wet the ground is before the storm. Each place shows its highest report on
                     each date; a report usually covers the previous 24 hours or a storm so far.
-                </p>}
+                </AboutNote>}
             {reports && towns.length > 0 && view !== 'rain' &&
-                <p className="table-note">
+                <AboutNote summary="About these reports">
                     {words.note} sent to the National Weather Service by spotters, the public and its own observers, within {reports.radiusMiles} miles
                     of each town, from the <a href="https://mesonet.agron.iastate.edu/lsr/">Iowa Environmental Mesonet</a>. Each place shows its
                     highest report so far, so an early report can be lower than the storm's final {view === 'wind' ? 'peak' : 'total'}.
-                </p>}
+                </AboutNote>}
         </section>
     );
 }

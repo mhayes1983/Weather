@@ -1145,6 +1145,11 @@ thead th.measure-header {
     border-top: 1px solid var(--border);
 }
 
+/* Tides have longer rows, so they take the card's whole width under the sun and moon. */
+.almanac-sky-wide {
+    grid-column: 1 / -1;
+}
+
 .almanac-sky h3 {
     margin: 0 0 2px;
     font-size: 0.8rem;
@@ -2591,5 +2596,39 @@ body:has(.app-tabs) {
         padding: 8px 16px;
         background: var(--bg);
         border-bottom: 1px solid var(--border);
+    }
+}
+
+/* A table's explanation, beside the Data sources panel or under a section, closed at first. */
+.about-note {
+    flex: 1 1 16em;
+    margin: 0 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.about-note[open] {
+    flex-basis: 100%;
+}
+
+.about-note summary {
+    padding: 6px 12px;
+    color: var(--text-strong);
+    cursor: pointer;
+}
+
+.about-note .table-note {
+    margin: 0;
+    padding: 0 12px 8px;
+}
+
+.table-filters .about-note {
+    margin: 0;
+}
+
+@media (max-width: 720px) {
+    /* Under the map type and time on the map, rather than behind them. */
+    .radar-loading-status {
+        top: 56px;
     }
 }
