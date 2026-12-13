@@ -78,9 +78,10 @@ function BackupSettings() {
                     return;
                 }
 
-                // The page starts again so every part reads the imported choices.
+                // The app starts again so every part reads the imported choices. It's loaded from its start page,
+                // because the app serves only that, and reloading /settings itself showed "Webpage not available".
                 applyBrowserSettings(window.localStorage, browser);
-                window.location.reload();
+                window.location.replace('/');
             })
             .catch(() => setBackupMessage("That settings file couldn't be read."))
             .finally(() => setSaving(false));

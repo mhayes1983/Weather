@@ -18,6 +18,10 @@ class ErrorBoundary extends Component<Props, State> {
     }
 
     render() {
+        // The app serves only its start page, so reloading a page such as /radar there would fail. The site's build
+        // drops the app's branch.
+        const reload = () => import.meta.env.MODE === 'app' ? window.location.replace('/') : window.location.reload();
+
         if (!this.state.failed) {
             return this.props.children;
         }
@@ -25,7 +29,7 @@ class ErrorBoundary extends Component<Props, State> {
         return (
             <main>
                 <p className="error" role="alert">{this.props.message}</p>
-                <button type="button" onClick={() => window.location.reload()}>Reload</button>
+                <button type="button" onClick={reload}>Reload</button>
             </main>
         );
     }
