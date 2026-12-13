@@ -1145,9 +1145,22 @@ thead th.measure-header {
     border-top: 1px solid var(--border);
 }
 
-/* Tides have longer rows, so they take the card's whole width under the sun and moon. */
+/* Tides have longer rows, so on a phone they take the card's whole width under the sun and moon. On a wider screen
+   that spreads each time far from its label, so they cover the sun and moon's two columns instead. There the grid has
+   at most three columns and keeps the empty one (auto-fill), or the sun and moon would stretch across the space the
+   tides leave. */
 .almanac-sky-wide {
     grid-column: 1 / -1;
+}
+
+@media (min-width: 721px) {
+    .almanac-sky:has(> .almanac-sky-wide) {
+        grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - 64px) / 3)), 1fr));
+    }
+
+    .almanac-sky-wide {
+        grid-column: 1 / span 2;
+    }
 }
 
 .almanac-sky h3 {
