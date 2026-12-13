@@ -122,6 +122,8 @@ function RadarPage({ unit }: RadarPageProps) {
     const [selected, setSelected] = useState<string>();
     const [shown, setShown] = useState<string>();
     const [playing, setPlaying] = useState(false);
+    // On phones the map types are a list opened from a button on the map.
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [timesFailed, setTimesFailed] = useState(false);
     const [failedTiles, setFailedTiles] = useState<FailedTile[]>([]);
     const [staticVersion, setStaticVersion] = useState(0);
@@ -502,6 +504,7 @@ function RadarPage({ unit }: RadarPageProps) {
             setStaticVersion(imageVersion(nextMode.refreshMs));
         }
 
+        setPickerOpen(false);
         setModeId(next);
         setFrames([]);
         setSelected(undefined);
@@ -533,44 +536,69 @@ function RadarPage({ unit }: RadarPageProps) {
         return `${formatFrame(current)}${current === newest && !timesFailed ? ' (latest)' : ''}`;
     }
 
+    // Phones show these on the map and wide screens above and below it. CSS hides one copy of each, which also
+    // takes it out of the accessibility tree, so each is only met once.
+    const modeGroups =
+        <div className="radar-mode-groups">
+            {([['now', 'Now'], ['outlook', 'Outlooks']] as const).map(([group, title]) =>
+                <div key={group} className="radar-buttons radar-modes" role="group" aria-label={`${title} maps`}>
+                    <span className="radar-mode-title" aria-hidden="true">{title}</span>
+                    {offered.filter(candidate => candidate.group === group).map(candidate =>
+                        <button
+                            key={candidate.id}
+                            type="button"
+                            aria-pressed={candidate.id === modeId}
+                            onClick={() => handleMode(candidate.id)}>
+                            {candidate.label}
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>;
+
+    const areaButtons =
+        <div className="radar-buttons" role="group" aria-label="Map area">
+            {areas.map(area =>
+                <button key={area.label} type="button" onClick={() => map.current?.fitBounds(area.bounds)}>
+                    {area.label}
+                </button>
+            )}
+        </div>;
+
+    const playButtons = frames.length > 1 &&
+        <div className="radar-buttons">
+            <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
+            <button type="button" disabled={current === newest} onClick={handleShowLatest}>Latest</button>
+        </div>;
+
+    const slider = frames.length > 1 && current &&
+        <label className="radar-slider">
+            <span>{formatFrame(frames[0])}</span>
+            <input
+                type="range"
+                aria-label="Map time"
+                aria-valuetext={formatFrame(current)}
+                min={0}
+                max={frames.length - 1}
+                value={frames.indexOf(current)}
+                onChange={event => handleSlider(Number(event.target.value))}
+            />
+            <span>{formatFrame(frames[frames.length - 1])}</span>
+        </label>;
+
     return (
-        <main>
-            <header>
+        <main className="radar-page">
+            <header className="radar-header">
                 <h1>Weather Map</h1>
                 <p className="location">{mode.label} · {timeLabel()}</p>
             </header>
 
-            <div className="radar-mode-groups">
-                {([['now', 'Now'], ['outlook', 'Outlooks']] as const).map(([group, title]) =>
-                    <div key={group} className="radar-buttons radar-modes" role="group" aria-label={`${title} maps`}>
-                        <span className="radar-mode-title" aria-hidden="true">{title}</span>
-                        {offered.filter(candidate => candidate.group === group).map(candidate =>
-                            <button
-                                key={candidate.id}
-                                type="button"
-                                aria-pressed={candidate.id === modeId}
-                                onClick={() => handleMode(candidate.id)}>
-                                {candidate.label}
-                            </button>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            <div className="controls">
-                <div className="radar-buttons" role="group" aria-label="Map area">
-                    {areas.map(area =>
-                        <button key={area.label} type="button" onClick={() => map.current?.fitBounds(area.bounds)}>
-                            {area.label}
-                        </button>
-                    )}
+            <div className="radar-wide">
+                {modeGroups}
+                <div className="controls">
+                    {areaButtons}
+                    {playButtons}
                 </div>
-
-                {frames.length > 1 &&
-                    <div className="radar-buttons">
-                        <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
-                        <button type="button" disabled={current === newest} onClick={handleShowLatest}>Latest</button>
-                    </div>}
             </div>
 
             {timesFailed &&
@@ -589,6 +617,30 @@ function RadarPage({ unit }: RadarPageProps) {
 
             <div className="radar-map-frame">
                 <div ref={mapElement} className="radar-map" role="application" aria-label={`Zoomable ${mode.label.toLowerCase()} map`} />
+                <div className="radar-narrow radar-overlay-top">
+                    <button
+                        type="button"
+                        className="radar-mode-toggle"
+                        aria-expanded={pickerOpen}
+                        aria-controls="radar-mode-picker"
+                        onClick={() => setPickerOpen(!pickerOpen)}
+                        onKeyDown={event => event.key === 'Escape' && setPickerOpen(false)}
+                    >
+                        {mode.label} <span aria-hidden="true">{pickerOpen ? '▴' : '▾'}</span>
+                    </button>
+                    <span className="radar-overlay-time">{timeLabel()}</span>
+                </div>
+                {pickerOpen &&
+                    <div id="radar-mode-picker" className="radar-narrow radar-mode-picker" onKeyDown={event => event.key === 'Escape' && setPickerOpen(false)}>
+                        {modeGroups}
+                    </div>}
+                <div className="radar-narrow radar-overlay-bottom">
+                    {slider}
+                    <div className="controls">
+                        {areaButtons}
+                        {playButtons}
+                    </div>
+                </div>
                 <div className="radar-loading-status" role="status">
                     {loading &&
                         <span className="radar-loading">
@@ -598,20 +650,7 @@ function RadarPage({ unit }: RadarPageProps) {
                 </div>
             </div>
 
-            {frames.length > 1 && current &&
-                <label className="radar-slider">
-                    <span>{formatFrame(frames[0])}</span>
-                    <input
-                        type="range"
-                        aria-label="Map time"
-                        aria-valuetext={formatFrame(current)}
-                        min={0}
-                        max={frames.length - 1}
-                        value={frames.indexOf(current)}
-                        onChange={event => handleSlider(Number(event.target.value))}
-                    />
-                    <span>{formatFrame(frames[frames.length - 1])}</span>
-                </label>}
+            {slider && <div className="radar-wide">{slider}</div>}
 
             <Legend key={mode.id} mode={mode} unit={unit} />
 

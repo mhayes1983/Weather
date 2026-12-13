@@ -2439,3 +2439,157 @@ body:has(.app-tabs) {
 .settings-link + .settings-link {
     border-top: 1px solid var(--border);
 }
+
+/* Maps on phones: the map fills the screen, with its type, time and buttons laid over it. */
+.radar-narrow {
+    display: none;
+}
+
+@media (max-width: 720px) {
+    .radar-wide {
+        display: none;
+    }
+
+    .radar-narrow {
+        display: block;
+    }
+
+    /* The name and time are on the map, so the heading stays for screen readers only. */
+    .radar-header {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .radar-page {
+        padding-top: 8px;
+    }
+
+    /* The screen less the top bar and the page's padding; the app also has its tab bar. */
+    .radar-map {
+        height: calc(100dvh - 90px);
+        min-height: 320px;
+    }
+
+    body:has(.app-tabs) .radar-map {
+        height: calc(100dvh - 160px - env(safe-area-inset-bottom));
+    }
+
+    .radar-overlay-top,
+    .radar-mode-picker,
+    .radar-overlay-bottom {
+        position: absolute;
+        z-index: 1001;
+    }
+
+    /* Beside Leaflet's zoom buttons. */
+    .radar-overlay-top {
+        top: 10px;
+        left: 54px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+    }
+
+    .radar-mode-toggle,
+    .radar-overlay-time {
+        pointer-events: auto;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    }
+
+    .radar-mode-toggle {
+        font-weight: 600;
+        color: var(--text-strong);
+        background: var(--surface);
+    }
+
+    .radar-overlay-time {
+        padding: 4px 8px;
+        font-size: 0.8rem;
+        color: var(--text-strong);
+        background: var(--surface);
+        border-radius: 999px;
+    }
+
+    .radar-mode-picker {
+        top: 52px;
+        left: 10px;
+        right: 10px;
+        max-height: calc(100% - 140px);
+        overflow-y: auto;
+        padding: 10px 12px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 6px 18px var(--overlay);
+    }
+
+    .radar-mode-picker .radar-mode-groups {
+        margin-top: 0;
+    }
+
+    /* Clear of OpenStreetMap's attribution, which must stay visible. */
+    .radar-overlay-bottom {
+        left: 10px;
+        right: 10px;
+        bottom: 26px;
+        padding: 6px 8px;
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        border-radius: 8px;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+    }
+
+    .radar-overlay-bottom .radar-slider {
+        margin: 0 0 6px;
+    }
+
+    .radar-overlay-bottom .controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0;
+    }
+
+    .radar-overlay-bottom button {
+        padding: 4px 10px;
+    }
+}
+
+/* Storm Forecast on phones: once a storm loads, the dates and towns fold into one line, and the view toggle stays
+   at the top of the screen while the tables scroll under it. */
+.storm-summary {
+    display: none;
+}
+
+@media (max-width: 720px) {
+    .storm-setup-folded {
+        display: none;
+    }
+
+    .storm-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 0 12px;
+        color: var(--text-strong);
+    }
+
+    .storm-views {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        margin-left: -16px;
+        margin-right: -16px;
+        padding: 8px 16px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+    }
+}

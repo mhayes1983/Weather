@@ -8,6 +8,7 @@ import StationAlerts from '../components/StationAlerts';
 import Nowcast from '../components/Nowcast';
 import OutdoorAir from '../components/OutdoorAir';
 import StationAlmanac from '../components/StationAlmanac';
+import { useSortableLayout } from '../useSortableLayout';
 import StationHeader, { type StationControls } from '../components/StationHeader';
 import type { Unit } from '../temperature';
 import type { Route } from '../useRoute';
@@ -29,6 +30,8 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
     const [shownStation, setShownStation] = useState(selected);
     // The week loads only when chosen, and isn't saved, so every visit starts on the last 24 hours.
     const [showWeek, setShowWeek] = useState(false);
+    // The almanac and outdoor air keep their place below the charts, but collapse like the other cards.
+    const extras = useSortableLayout('stationExtras', ['Almanac', 'Outdoor air']);
     const [week, setWeek] = useState<StationWeekHistory>();
     const [weekError, setWeekError] = useState<string>();
 
@@ -163,8 +166,8 @@ function StationPage({ selected, stationControls, unit, onNavigate }: StationPag
             {/* The almanac needs only the station's location, so it still shows while the station is offline. */}
             {report && report.status !== 'NeedsKey' &&
                 <div className="almanac-row">
-                    <StationAlmanac station={selected} unit={unit} />
-                    <OutdoorAir station={selected} />
+                    <StationAlmanac station={selected} unit={unit} layout={extras} />
+                    <OutdoorAir station={selected} layout={extras} />
                 </div>}
 
             {current &&

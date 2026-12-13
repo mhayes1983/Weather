@@ -10,6 +10,7 @@ export const backupKeys = [
     'stationNames',
     'stationCards',
     'stationCharts',
+    'stationExtras',
     'snowTowns',
     'snowManual',
     'rainManual',

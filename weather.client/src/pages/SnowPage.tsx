@@ -127,6 +127,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     const [reportsError, setReportsError] = useState<string>();
     const [error, setError] = useState<string>();
     const [loading, setLoading] = useState(false);
+    // On phones the dates and towns fold into a line once a storm loads, and Edit opens them again.
+    const [editing, setEditing] = useState(true);
     const [hiddenRows, setHiddenRows] = useState<string[]>([]);
     const [manualByView, setManualByView] = useState(loadAllManual);
     const [manualGeneration, setManualGeneration] = useState(0);
@@ -267,6 +269,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
         }
 
         setLoading(true);
+        setEditing(false);
         setCopied(false);
         // Go refreshes the table, so the hourly data loads again with it.
         requested.current.forEach(controller => controller.abort());
@@ -439,6 +442,14 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                 {table && <p className="location">{shortDate(table.start)}{table.end !== table.start && ` through ${shortDate(table.end)}`}</p>}
             </header>
 
+            {/* Only phones fold it (CSS), since wide screens have room for the form beside the table's top. */}
+            {table && request && !editing &&
+                <p className="storm-summary">
+                    <span>{request.zips.map(zip => names.get(zip) ?? zip).join(', ')}</span>
+                    <button type="button" onClick={() => setEditing(true)}>Edit dates and towns</button>
+                </p>}
+
+            <div className={table && request && !editing ? 'storm-setup storm-setup-folded' : 'storm-setup'}>
             <form className="snow-form" onSubmit={handleSubmit}>
                 <label>
                     Start
@@ -475,6 +486,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                 </form>
                 {addedFull && <p className="table-note">You can add up to {maxAddedTowns} towns. Remove one to add another.</p>}
             </section>
+            </div>
 
             <div className="storm-views" role="group" aria-label="Show">
                 {stormViews.map(option =>

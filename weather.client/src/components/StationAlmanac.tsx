@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import AuroraLine from './AuroraLine';
+import SortablePanel from './SortablePanel';
 import RiverLevels from './RiverLevels';
 import { fetchAlmanac, type AlmanacDay, type AlmanacReport, type AlmanacSky } from '../api/almanac';
 import { almanacAmount, almanacDate, almanacDeparture, almanacDuration, almanacTabLabel, almanacTemperature, climateStationName, daylightChange, selectedAlmanacDate, tideRows, type Tide } from '../almanac';
 import { formatTime } from '../localTime';
 import type { Unit } from '../temperature';
+import type { SortableLayout } from '../useSortableLayout';
 
 // The data changes once a day, but a page left open overnight should move on to the new day.
 const refreshMs = 60 * 60_000;
@@ -12,6 +14,8 @@ const refreshMs = 60 * 60_000;
 interface StationAlmanacProps {
     station: string;
     unit: Unit;
+    /** Whether it's collapsed, kept with the Outdoor air card's in the browser. */
+    layout: SortableLayout;
 }
 
 function AlmanacTable({ day, valueLabel, unit }: { day: AlmanacDay; valueLabel: string; unit: Unit }) {
@@ -113,7 +117,7 @@ function AlmanacSkyTimes({ sky, tides }: { sky: AlmanacSky | null; tides: Tide[]
 }
 
 /** Hides itself when the almanac can't be loaded, because it only adds detail. */
-function StationAlmanac({ station, unit }: StationAlmanacProps) {
+function StationAlmanac({ station, unit, layout }: StationAlmanacProps) {
     const [report, setReport] = useState<AlmanacReport>();
     const [chosen, setChosen] = useState<string>();
     const [shownStation, setShownStation] = useState(station);
@@ -176,10 +180,9 @@ function StationAlmanac({ station, unit }: StationAlmanacProps) {
     }
 
     return (
-        <section className="station-card almanac-card">
+        <SortablePanel id="Almanac" className="station-card almanac-card" layout={layout} movable={false}>
             <div className="almanac-heading">
-                <h2 id="almanac-title">Almanac</h2>
-                <div className="almanac-tabs" role="tablist" aria-labelledby="almanac-title" onKeyDown={onKeyDown}>
+                <div className="almanac-tabs" role="tablist" aria-label="Almanac day" onKeyDown={onKeyDown}>
                     {days.map((tab, index) =>
                         <button
                             key={tab.date}
@@ -218,7 +221,7 @@ function StationAlmanac({ station, unit }: StationAlmanacProps) {
                     {days.some(other => other.sky?.moon) && <> Moon data from the <a href="https://aa.usno.navy.mil/">U.S. Naval Observatory</a>.</>}
                     {report.tideStation && days.some(other => other.tides) && <> Tide predictions for {report.tideStation} from <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides and Currents</a>, in feet above mean lower low water.</>}
                 </p>}
-        </section>
+        </SortablePanel>
     );
 }
 
