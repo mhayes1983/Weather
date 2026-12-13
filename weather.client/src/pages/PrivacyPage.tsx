@@ -79,7 +79,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 The Android app has no server. It runs on your phone and contacts the data sources above directly, so they can
                 see your IP address, and it uses any Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io
                 keys you enter, and the app name and contact you give MET Norway. It also calls NOAA
-                and OpenStreetMap for radar, as a browser does.
+                and OpenStreetMap for the Maps page, as a browser does.
             </p>
             <ul>
                 <li>Your keys are encrypted with Android's secure storage, and aren't sent to us or included in Android backups.</li>
