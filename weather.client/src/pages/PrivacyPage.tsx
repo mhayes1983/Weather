@@ -10,7 +10,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
         <main className="prose">
             <header>
                 <h1>Privacy Policy</h1>
-                <p className="location">Effective December 13, 2026</p>
+                <p className="location">Effective December 24, 2026</p>
             </header>
 
             <p>
@@ -68,7 +68,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
 
             <h2>Services your browser contacts directly</h2>
             <p>
-                The Maps page loads map images and weather station wind reports directly
+                The Maps page loads map images, weather station wind reports and weather warnings directly
                 from <a href="https://www.noaa.gov/">NOAA</a> (its radar, nowCOAST and National Weather Service map services) and map tiles
                 from <a href="https://www.openstreetmap.org/">OpenStreetMap</a>. Like any website, those services can see your IP
                 address, and which map areas you view. Their own privacy policies apply. Other pages don't contact them.
@@ -85,11 +85,20 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 <li>Your keys are encrypted with Android's secure storage, and aren't sent to us or included in Android backups.</li>
                 <li>Your ZIP code, chosen stations, and the names, ZIP codes and home choice you give Ambient Weather stations are saved on your phone, along with the preferences listed above.</li>
                 <li>
-                    While a home screen widget is placed, or alert notifications or the status bar temperature are on, the app
+                    While a home screen widget is placed, or alert notifications, the status bar temperature or sending to a watch are on, the app
                     checks your default station in the background every 15 minutes, or 30 for a Weather Underground station.
                     The morning summary checks it once a day. The app keeps only what the widget shows (the temperature, sky,
                     today's high and low and when it was read), the IDs of alerts it has already shown, so each notifies once,
                     and these settings, including your summary time.
+                </li>
+                <li>
+                    <strong>Send weather to watch</strong>, off at first, sends your default station's name, latest reading and
+                    short forecast to the Personal Weather app on your Wear OS watch, which keeps only the latest of each. The
+                    name can be the station's town or neighbourhood, and the forecast includes your time zone. Your keys,
+                    ZIP code and coordinates aren't sent. It goes through Google Play services, as all watch data does, and
+                    Google may relay it over the internet when the watch isn't near your phone. Turning it off removes it from
+                    the watch. Steps, heart rate, calendar events and notifications on the watch face are shown by the watch
+                    itself, and the app never receives them.
                 </li>
                 <li>
                     <strong>Use my location</strong> in setup asks Android for your approximate location once. Android's

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Weather.Core.Locations;
 using Weather.Core.Station;
 
@@ -45,7 +47,19 @@ public sealed record BackupSetup(
     List<string> AddedStationIds,
     List<AmbientStationSetting> AmbientStations);
 
-public sealed record BackupPhone(bool AlertsEnabled, bool StatusBarEnabled, bool MorningEnabled, string MorningTime);
+/// <summary>The watch settings came later, so a file without them reads as off, with hours.</summary>
+public sealed record BackupPhone(
+    bool AlertsEnabled,
+    bool StatusBarEnabled,
+    bool MorningEnabled,
+    string MorningTime,
+    bool WatchEnabled = false,
+    bool WatchShowsDays = false);
+
+/// <summary>How the file is read and written, here so the tests read files the way the app does.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(SettingsBackup))]
+public sealed partial class BackupJson : JsonSerializerContext;
 
 public static class SettingsBackups
 {
@@ -65,6 +79,16 @@ public static class SettingsBackups
 
     /// <summary>More Ambient Weather accounts than anyone has.</summary>
     public const int MaxAmbientAccounts = 20;
+
+    /// <summary>
+    /// Why a well-formed file can't be imported on this phone, or null. First-time setup can import a file in place of
+    /// its steps, so the file then needs a setup of its own. Keys need one to be saved with too, because extra Ambient
+    /// Weather accounts are listed in the settings.
+    /// </summary>
+    public static string? SetupProblem(SettingsBackup backup, bool phoneIsSetUp) =>
+        backup.Setup is null && !phoneIsSetUp
+            ? "That file has no location or stations. Finish setup on this phone, then import it from Settings."
+            : null;
 
     private const string Unreadable = "That settings file couldn't be read.";
 

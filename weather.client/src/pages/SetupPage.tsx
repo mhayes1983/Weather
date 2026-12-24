@@ -19,6 +19,7 @@ import {
     type SetupAmbientKeys,
     type SetupState,
 } from '../appBridge';
+import SettingsImportForm from '../components/SettingsImportForm';
 import { homeStation, loadDefaultStation, saveDefaultStation } from '../defaultStation';
 import { loadSavedStations } from '../savedStations';
 import { defaultAfterSetup, defaultStationChoices } from '../setupDefault';
@@ -140,6 +141,8 @@ function SetupPage() {
     const [state, setState] = useState<SetupState>();
     const [loadFailed, setLoadFailed] = useState(false);
     const [step, setStep] = useState(0);
+    // First-time setup can come from a settings file instead of the steps.
+    const [importing, setImporting] = useState(false);
     const [zip, setZip] = useState('');
     const [weatherUndergroundKey, setWeatherUndergroundKey] = useState('');
     const [removeWeatherUnderground, setRemoveWeatherUnderground] = useState(false);
@@ -346,6 +349,18 @@ function SetupPage() {
             .finally(() => setLocating(false));
     }
 
+    if (importing) {
+        return (
+            <div className="prose setup">
+                <header>
+                    <h1>Set up {appName}</h1>
+                    <p className="location">Import a settings file</p>
+                </header>
+                <SettingsImportForm onCancel={() => setImporting(false)} />
+            </div>
+        );
+    }
+
     const canContinue = step === 0 ? /^\d{5}$/.test(zip.trim()) : step === 2 ? !ambientHalfEntered : true;
     const skippable = (step === 1 && !usesWeatherUnderground) || (step === 2 && !usesAmbient && !ambientHalfEntered) || (step === 3 && !usesWeatherApi) || (step === 4 && !usesAirNow) || (step === 5 && servicesUsed.length === 0);
 
@@ -357,6 +372,13 @@ function SetupPage() {
             </header>
 
             {error && <p className="error" role="alert">{error}</p>}
+
+            {step === 0 && !state.complete &&
+                <section className="setup-import">
+                    <p>Have a settings file from this app? Importing it brings back your location, stations, keys and choices, and skips these steps.</p>
+                    <button type="button" onClick={() => setImporting(true)}>Import a settings file</button>
+                    <p>Otherwise, start with your location.</p>
+                </section>}
 
             <form onSubmit={handleNext}>
                 {step === 0 &&

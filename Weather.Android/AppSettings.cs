@@ -65,7 +65,9 @@ public sealed record PhoneSettings(
     bool NotificationsAllowed,
     bool StatusBarEnabled,
     bool MorningEnabled,
-    string MorningTime);
+    string MorningTime,
+    bool WatchEnabled,
+    bool WatchShowsDays);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AppSettings))]
@@ -75,7 +77,6 @@ public sealed record PhoneSettings(
 [JsonSerializable(typeof(PhoneSettings))]
 [JsonSerializable(typeof(List<SetupAmbientKeys>))]
 [JsonSerializable(typeof(List<AmbientDeviceChoice>))]
-[JsonSerializable(typeof(SettingsBackup))]
 [JsonSerializable(typeof(ExportResult))]
 [JsonSerializable(typeof(ImportResult))]
 [JsonSerializable(typeof(LocationResult))]

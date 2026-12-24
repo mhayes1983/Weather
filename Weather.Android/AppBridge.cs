@@ -45,6 +45,12 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         var context = Android.App.Application.Context;
         WeatherWidget.Redraw(context);
         StatusBarTemperature.Update(context, phone);
+        if (changed)
+        {
+            _ = WatchSync.ClearWeatherAsync(context);
+        }
+
+        _ = WatchSync.SendSettingsAsync(context, phone);
         PhoneWork.Schedule(context, refreshNow: changed);
     }
 
@@ -56,7 +62,9 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 AlertNotifier.CanNotify(Android.App.Application.Context),
                 phone.StatusBarEnabled,
                 phone.MorningEnabled,
-                phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture),
+                phone.WatchEnabled,
+                phone.WatchShowsDays),
             AppJson.Default.PhoneSettings);
 
     /// <summary>Turning alerts on asks for permission to notify, on Android 13 and later, at that moment.</summary>
@@ -93,6 +101,22 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         }
 
         MorningSummary.Schedule(Android.App.Application.Context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
+        return GetPhoneSettings();
+    }
+
+    /// <summary>
+    /// Whether the watch is sent the weather, and whether its columns show days rather than hours. Turning it off
+    /// removes what was sent.
+    /// </summary>
+    public string SetWatch(string value, string days)
+    {
+        var enabled = value == "true";
+        var turnedOn = enabled && !phone.WatchEnabled;
+        phone.WatchEnabled = enabled;
+        phone.WatchShowsDays = days == "true";
+        var context = Android.App.Application.Context;
+        _ = WatchSync.SendSettingsAsync(context, phone);
+        PhoneWork.Schedule(context, refreshNow: turnedOn);
         return GetPhoneSettings();
     }
 
@@ -172,11 +196,11 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 DateTimeOffset.Now,
                 browser,
                 settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
-                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture), phone.WatchEnabled, phone.WatchShowsDays),
                 await ReadKeysAsync(settings));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
             // Deriving the key takes about a second, so it stays off the UI thread.
-            var json = JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup);
+            var json = JsonSerializer.Serialize(backup, BackupJson.Default.SettingsBackup);
             var encrypted = await Task.Run(() => SettingsCrypto.Encrypt(json, password));
             var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, encrypted);
             result = new ExportResult(true, saved, null);
@@ -191,7 +215,8 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
     /// <summary>
     /// Reads a settings file the person picks, decrypted with the password they give. Every part is checked, and the
-    /// ZIP code looked up, before anything is written. A wrong password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// ZIP code looked up, before anything is written. A wrong password changes nothing. The client's part comes back
+    /// for it to write to localStorage.
     /// </summary>
     public async Task<string> ImportSettings(string password)
     {
@@ -227,7 +252,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 return new ImportResult(false, decryptProblem ?? unreadable, null);
             }
 
-            backup = JsonSerializer.Deserialize(json, AppJson.Default.SettingsBackup);
+            backup = JsonSerializer.Deserialize(json, BackupJson.Default.SettingsBackup);
         }
         catch (Exception exception) when (exception is JsonException or IOException or NotSupportedException or Java.Lang.Exception)
         {
@@ -256,11 +281,9 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             }
         }
 
-        // Extra Ambient Weather accounts are listed in the settings, so keys need settings to be saved with: the
-        // file's setup or this phone's own.
-        if (backup.Keys is not null && backup.Setup is null && store.Load() is null)
+        if (SettingsBackups.SetupProblem(backup, phoneIsSetUp: store.Load() is not null) is { } setupProblem)
         {
-            return new ImportResult(false, "That file has keys but no setup. Finish setup on this phone, then import it again.", null);
+            return new ImportResult(false, setupProblem, null);
         }
 
         // Everything has been checked, so from here it's written. The file's keys win, a key it doesn't have stays,
@@ -307,8 +330,11 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             phone.StatusBarEnabled = settings.StatusBarEnabled;
             phone.MorningEnabled = settings.MorningEnabled;
             phone.MorningTime = TimeOnly.ParseExact(settings.MorningTime, "HH:mm", CultureInfo.InvariantCulture);
+            phone.WatchEnabled = settings.WatchEnabled;
+            phone.WatchShowsDays = settings.WatchShowsDays;
             var context = Android.App.Application.Context;
             StatusBarTemperature.Update(context, phone);
+            _ = WatchSync.SendSettingsAsync(context, phone);
             PhoneWork.Schedule(context, refreshNow: true);
             MorningSummary.Schedule(context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
         }

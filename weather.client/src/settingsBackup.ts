@@ -17,6 +17,9 @@ export const backupKeys = [
     'windManual',
 ] as const;
 
+/** Matches SettingsCrypto.MinPasswordLength in Core. */
+export const minPasswordLength = 8;
+
 /** Far beyond any real value, so a damaged file can't fill storage. */
 const maxValueLength = 100_000;
 

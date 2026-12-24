@@ -7,7 +7,7 @@ namespace Weather.Mobile;
 
 /// <summary>
 /// Schedules the background refresh, which runs only while there's a widget, or alert notifications or the
-/// status bar temperature are on.
+/// status bar temperature are on, or a watch is sent the weather.
 /// WorkManager's minimum is 15 minutes, and a Weather Underground default station waits 30 for the shared quota.
 /// </summary>
 public static class PhoneWork
@@ -19,7 +19,7 @@ public static class PhoneWork
     {
         var state = new PhoneState();
         var manager = WorkManager.GetInstance(context);
-        if (!state.AlertsEnabled && !state.StatusBarEnabled && WeatherWidget.Count(context) == 0)
+        if (!state.AlertsEnabled && !state.StatusBarEnabled && !state.WatchEnabled && WeatherWidget.Count(context) == 0)
         {
             manager.CancelUniqueWork(PeriodicName);
             return;

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="#FF000000">
+    <!-- The side padding keeps text inside a round screen. -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center"
+        android:paddingStart="26dp" android:paddingEnd="26dp" android:paddingTop="24dp" android:paddingBottom="24dp">
+        <TextView android:id="@+id/status_station" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="#FFB8C4CE" android:textSize="14sp" />
+        <TextView android:id="@+id/status_weather" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="#FFFFFFFF" android:textSize="20sp" />
+        <TextView android:id="@+id/status_read" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="#FFB8C4CE" android:textSize="13sp" />
+        <Button android:id="@+id/status_refresh" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:layout_marginTop="6dp" android:text="Refresh" />
+        <TextView android:id="@+id/status_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="#FFB8C4CE" android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>

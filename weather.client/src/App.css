@@ -137,8 +137,9 @@
     margin-top: 12px;
 }
 
+.settings-phone select,
 .settings-phone input[type="time"],
-.settings-phone input[type="password"] {
+.settings-password input[type="password"] {
     font: inherit;
     color: var(--text-strong);
     background: var(--surface);
@@ -192,6 +193,12 @@
 
 .setup-locate {
     margin-bottom: 4px;
+}
+
+.setup-import {
+    margin-bottom: 20px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
 }
 
 .setup-actions {
@@ -1587,6 +1594,12 @@ a.daily-row:focus-visible {
     font-size: 0.8rem;
 }
 
+.wind-legend-bar {
+    height: 14px;
+    margin-top: 4px;
+    border-radius: 4px;
+}
+
 .wind-legend ul {
     display: flex;
     flex-wrap: wrap;
@@ -1607,6 +1620,52 @@ a.daily-row:focus-visible {
     width: 14px;
     height: 14px;
     border-radius: 3px;
+}
+
+.hazard-legend {
+    max-width: 720px;
+}
+
+.hazard-legend p {
+    margin: 4px 0 0;
+}
+
+/* As strong as the shading, over the map's land colour, so it looks as it does on the map. */
+.hazard-swatch {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid rgb(0 0 0 / 0.35);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--hazard-colour) 55%, #f2efe9);
+}
+
+/* Leaflet's labels are light in both themes, like the map. */
+.hazard-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.35;
+    color: #1a1a1a;
+}
+
+.hazard-list li {
+    display: flex;
+    gap: 6px;
+}
+
+.hazard-list .hazard-swatch {
+    margin-top: 1px;
+}
+
+/* Leaflet's own styles load later and stop labels wrapping, so this needs both classes. */
+.leaflet-tooltip.hazard-tooltip {
+    width: max-content;
+    max-width: 300px;
+    white-space: normal;
 }
 
 .radar-slider {

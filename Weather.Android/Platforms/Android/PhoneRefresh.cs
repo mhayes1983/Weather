@@ -9,7 +9,7 @@ namespace Weather.Mobile;
 
 /// <summary>
 /// One background refresh: the default station's reading and today's forecast for the widget, and its alerts
-/// for notifications. Each part fails on its own, so a failed forecast still updates the temperature. What to
+/// for notifications, and the watch. Each part fails on its own, so a failed forecast still updates the temperature. What to
 /// keep and what to notify is decided in Core (<see cref="PhoneDisplay"/>), where it's tested.
 /// </summary>
 public static class PhoneRefresh
@@ -32,7 +32,8 @@ public static class PhoneRefresh
             var reading = Try(() => host.Get<StationService>().GetReportAsync(stationId));
             var forecast = Try(() => host.Get<DailyForecastService>().GetAsync(stationId));
             var alerts = state.AlertsEnabled ? Try(() => host.Get<AlertService>().GetAsync(stationId)) : Task.FromResult<AlertReport?>(null);
-            await Task.WhenAll(reading, forecast, alerts);
+            var watchForecast = state.WatchEnabled ? Try(() => host.Get<DailyForecastService>().GetWatchForecastAsync(stationId)) : Task.FromResult<WatchForecast?>(null);
+            await Task.WhenAll(reading, forecast, alerts, watchForecast);
             var (report, outlook, alertReport) = (await reading, await forecast, await alerts);
 
             lock (Gate)
@@ -52,6 +53,7 @@ public static class PhoneRefresh
 
             WeatherWidget.Redraw(context);
             StatusBarTemperature.Update(context, state);
+            await WatchSync.SendWeatherAsync(context, state, stationId, WatchDisplay.Reading(state.StationName, report), await watchForecast);
         }
         finally
         {
