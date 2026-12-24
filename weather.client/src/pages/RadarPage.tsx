@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
     arcgisImageTileUrl, arcgisTileUrl, fetchRadarTimes, fetchSwatches, fetchTemperatureLegend, hasActiveTropicalStorm, legendUrl,
     mapModes, type LegendKeyEntry, type LegendScale, type MapMode, type MapModeId, type Swatch, type TemperatureLegendStep,
 } from '../api/radar';
+import { fetchHazards, hazardColour, hazardsAt, hazardsInView, type Hazard, type HazardLine } from '../api/hazards';
 import { imageVersion, keepLayer, mapLayerKey, selectFrames } from '../api/radarFrames';
 import {
     describeWind, fetchWindReports, windBand, windBands, windLayerForZoom, windReportKey, type WindReport,
@@ -14,8 +15,13 @@ import { displayTemperature, type Unit } from '../temperature';
 
 const frameMs = 700;
 const lastFrameMs = 1_500;
-const overlayOpacity = 0.45;
+// Matches the key's swatches in App.css.
+const overlayOpacity = 0.55;
 const windShadeOpacity = 0.5;
+
+function toArea(bounds: L.LatLngBounds) {
+    return { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() };
+}
 
 const areas: { label: string; bounds: L.LatLngBoundsLiteral }[] = [
     { label: 'Maine', bounds: [[42.9, -71.2], [47.5, -66.8]] },
@@ -106,9 +112,7 @@ function windMarker(report: WindReport, focusable: boolean) {
 // grid is even in the map's own projection, which is what lets a plain image line up. It lies above the map and
 // under the markers.
 function windShading(reports: WindReport[], area: L.LatLngBounds, zoom: number) {
-    const shade = shadeWind(reports, {
-        west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth(),
-    }, zoom);
+    const shade = shadeWind(reports, toArea(area), zoom);
     const canvas = document.createElement('canvas');
     canvas.width = shade.width;
     canvas.height = shade.height;
@@ -129,6 +133,36 @@ function windShading(reports: WindReport[], area: L.LatLngBounds, zoom: number) 
     const bounds: L.LatLngBoundsLiteral = [[shade.area.south, shade.area.west], [shade.area.north, shade.area.east]];
     return L.svgOverlay(canvas as unknown as SVGElement, bounds, { opacity: windShadeOpacity });
 }
+
+// What covers a point, for the label beside the pointer and the pop-up on a tap. Built as text, because the names come
+// from another service.
+function hazardList(lines: HazardLine[]) {
+    const list = document.createElement('ul');
+    list.className = 'hazard-list';
+    for (const { name, colour, when } of lines) {
+        const item = document.createElement('li');
+        const swatch = document.createElement('span');
+        swatch.className = 'hazard-swatch';
+        swatch.style.setProperty('--hazard-colour', colour);
+        const title = document.createElement('strong');
+        title.textContent = name;
+        const text = document.createElement('span');
+        text.append(title, when ? ` ${when}` : '');
+        item.append(swatch, text);
+        list.append(item);
+    }
+
+    return list;
+}
+
+// The kinds of warning in view, or why they aren't known.
+interface HazardKey {
+    names?: string[];
+    failed: boolean;
+    complete: boolean;
+}
+
+const noHazardKey: HazardKey = { failed: false, complete: true };
 
 type FailedTile = { key: string; tile: HTMLElement };
 
@@ -162,6 +196,7 @@ function RadarPage({ unit }: RadarPageProps) {
     // Whether the shown map is still fetching images (after a pan or zoom, say) or reports.
     const [tilesLoading, setTilesLoading] = useState(false);
     const [windLoading, setWindLoading] = useState(false);
+    const [hazardKey, setHazardKey] = useState(noHazardKey);
     const windGroup = useRef<L.LayerGroup>(null);
     // Modes offered only while active, such as hurricanes, once a check has found them.
     const [activeModes, setActiveModes] = useState<MapModeId[]>([]);
@@ -298,18 +333,11 @@ function RadarPage({ unit }: RadarPageProps) {
 
         const radarMap = map.current!;
 
-        // Without a time, the service draws its newest. A refresh asks for "now" to skip the browser's cached tiles.
-        function createOverlay(time?: string) {
-            const created = L.tileLayer.wms(overlay!.service, {
-                layers: overlay!.layer,
-                format: 'image/png',
-                transparent: true,
-                version: '1.3.0',
-                opacity: overlayOpacity,
-                zIndex: 1,
-                attribution: overlay!.attribution,
-                ...(time ? { time } : {}),
-            } as L.WMSOptions);
+        // The version changes the tiles' addresses, so a refresh skips the browser's cached ones.
+        function createOverlay() {
+            const created = L.tileLayer('', { opacity: overlayOpacity, zIndex: 1, attribution: overlay!.attribution });
+            const version = Date.now();
+            created.getTileUrl = coords => arcgisTileUrl(overlay!.service, overlay!.layer, coords.x, coords.y, coords.z, version);
             trackTiles(created, overlayKey(mode), setFailedTiles);
             return created.addTo(radarMap);
         }
@@ -326,7 +354,7 @@ function RadarPage({ unit }: RadarPageProps) {
                 return;
             }
 
-            const next = createOverlay(new Date().toISOString());
+            const next = createOverlay();
             pending = next;
             loadedAt = Date.now();
             next.once('load', () => {
@@ -344,6 +372,120 @@ function RadarPage({ unit }: RadarPageProps) {
             document.removeEventListener('visibilitychange', refresh);
             shownLayer.remove();
             pending?.remove();
+        };
+    }, [mode]);
+
+    // The warnings' names and outlines, for the area around the view, so a shaded area can be named without a request
+    // each time the pointer moves, and the key lists only what's in view.
+    useEffect(() => {
+        if (mode.legend !== 'hazards') {
+            return;
+        }
+
+        const radarMap = map.current!;
+        const controller = new AbortController();
+        let loaded: { zoom: number; area: L.LatLngBounds; hazards: Hazard[]; complete: boolean } | undefined;
+        let pending: { zoom: number; area: L.LatLngBounds } | undefined;
+        let loadedAt = 0;
+
+        function covers(candidate: { zoom: number; area: L.LatLngBounds } | undefined) {
+            return candidate !== undefined && candidate.zoom === radarMap.getZoom() && candidate.area.contains(radarMap.getBounds());
+        }
+
+        function showKey() {
+            if (loaded) {
+                setHazardKey({ names: hazardsInView(loaded.hazards, toArea(radarMap.getBounds())), failed: false, complete: loaded.complete });
+            }
+        }
+
+        function load() {
+            const request = { zoom: radarMap.getZoom(), area: radarMap.getBounds().pad(0.3) };
+            pending = request;
+            fetchHazards(toArea(request.area), request.zoom, controller.signal)
+                .then(({ hazards, complete }) => {
+                    if (pending === request) {
+                        pending = undefined;
+                        loaded = { ...request, hazards, complete };
+                        loadedAt = Date.now();
+                        showKey();
+                    }
+                })
+                .catch(() => {
+                    // Old names could be wrong, so a failure drops them and says so.
+                    if (pending === request && !controller.signal.aborted) {
+                        pending = undefined;
+                        loaded = undefined;
+                        tooltip.remove();
+                        setHazardKey({ failed: true, complete: true });
+                    }
+                });
+        }
+
+        function handleMove() {
+            if (covers(loaded)) {
+                pending = undefined;
+                showKey();
+            } else if (!covers(pending)) {
+                load();
+            }
+        }
+
+        function refresh() {
+            if (!document.hidden && !pending && Date.now() - loadedAt >= mode.refreshMs - 1000) {
+                load();
+            }
+        }
+
+        const tooltip = L.tooltip({ className: 'hazard-tooltip', direction: 'top', offset: [0, -8] });
+
+        function linesAt(point: L.LatLng) {
+            return loaded ? hazardsAt(loaded.hazards, point.lat, point.lng, Date.now()) : [];
+        }
+
+        function handlePointer({ latlng }: L.LeafletMouseEvent) {
+            const lines = linesAt(latlng);
+            if (lines.length > 0) {
+                tooltip.setLatLng(latlng).setContent(hazardList(lines)).addTo(radarMap);
+            } else {
+                tooltip.remove();
+            }
+        }
+
+        function hideTooltip() {
+            tooltip.remove();
+        }
+
+        function handleClick({ latlng }: L.LeafletMouseEvent) {
+            const lines = linesAt(latlng);
+            tooltip.remove();
+            if (lines.length > 0) {
+                L.popup({ className: 'hazard-popup', maxWidth: 260 }).setLatLng(latlng).setContent(hazardList(lines)).openOn(radarMap);
+            }
+        }
+
+        load();
+        const timer = window.setInterval(refresh, mode.refreshMs);
+        document.addEventListener('visibilitychange', refresh);
+        radarMap.on('moveend', handleMove);
+        radarMap.on('click', handleClick);
+
+        // A tap also reports the pointer moving, which would put the label over the pop-up.
+        const canHover = window.matchMedia('(hover: hover)').matches;
+        if (canHover) {
+            radarMap.on('mousemove', handlePointer);
+            radarMap.on('mouseout movestart', hideTooltip);
+        }
+
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', refresh);
+            radarMap.off('moveend', handleMove);
+            radarMap.off('click', handleClick);
+            radarMap.off('mousemove', handlePointer);
+            radarMap.off('mouseout movestart', hideTooltip);
+            tooltip.remove();
+            radarMap.closePopup();
         };
     }, [mode]);
 
@@ -379,8 +521,7 @@ function RadarPage({ unit }: RadarPageProps) {
             const request = { layer, area };
             pending = request;
             setWindLoading(true);
-            const edges = { west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth() };
-            fetchWindReports(layer, edges, controller.signal)
+            fetchWindReports(layer, toArea(area), controller.signal)
                 .then(({ reports, complete }) => {
                     if (pending !== request) {
                         return;
@@ -543,6 +684,7 @@ function RadarPage({ unit }: RadarPageProps) {
         setTimesFailed(false);
         setWindFailed(false);
         setWindIncomplete(false);
+        setHazardKey(noHazardKey);
     }
 
     function handleSlider(index: number) {
@@ -683,7 +825,7 @@ function RadarPage({ unit }: RadarPageProps) {
 
             {slider && <div className="radar-wide">{slider}</div>}
 
-            <Legend key={mode.id} mode={mode} unit={unit} />
+            <Legend key={mode.id} mode={mode} unit={unit} hazardKey={hazardKey} />
 
             <footer className="attribution">
                 From <a href="https://www.weather.gov/">NOAA/NWS</a>. {mode.note}
@@ -693,7 +835,11 @@ function RadarPage({ unit }: RadarPageProps) {
     );
 }
 
-function Legend({ mode, unit }: { mode: MapMode; unit: Unit }) {
+function Legend({ mode, unit, hazardKey }: { mode: MapMode; unit: Unit; hazardKey: HazardKey }) {
+    if (mode.legend === 'hazards') {
+        return <HazardLegend mode={mode} hazardKey={hazardKey} />;
+    }
+
     if (mode.legend === 'temperature') {
         return <TemperatureLegend unit={unit} />;
     }
@@ -815,6 +961,37 @@ function SwatchLegend({ mode }: { mode: MapMode }) {
                 )}
             </ul>
         </figure>
+    );
+}
+
+// The warnings in view by colour, over the scale for the mode's own layer.
+function HazardLegend({ mode, hazardKey }: { mode: MapMode; hazardKey: HazardKey }) {
+    const { names, failed, complete } = hazardKey;
+    return (
+        <>
+            <figure className="wind-legend hazard-legend" aria-label="Warning colour key">
+                <figcaption>Warnings, watches and advisories in view, most urgent first. Where they overlap, the most urgent one's colour shows.</figcaption>
+                {failed
+                    ? <p className="error" role="alert">The warnings' names couldn't be loaded, so the shaded areas can't be explained now.</p>
+                    : !names
+                        ? <p role="status">Loading warning names…</p>
+                        : names.length === 0
+                            ? <p>None in this view.</p>
+                            : <ul>
+                                {names.map(name =>
+                                    <li key={name}>
+                                        <span className="hazard-swatch" style={{ '--hazard-colour': hazardColour(name) } as CSSProperties} aria-hidden="true" />
+                                        {name}
+                                    </li>
+                                )}
+                            </ul>}
+                {!complete && <p className="error" role="status">There are too many in this view to name them all. Zoom in to see the rest.</p>}
+            </figure>
+            <figure className="wind-legend">
+                <figcaption>Lightning strikes</figcaption>
+                <img className="radar-legend" src={legendUrl(mode)} alt="Lightning strike density colour scale" />
+            </figure>
+        </>
     );
 }
 

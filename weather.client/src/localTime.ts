@@ -14,3 +14,9 @@ export function formatDate(date: string, options: Intl.DateTimeFormatOptions): s
     const [year, month, day] = date.split('-').map(Number);
     return new Date(year, month - 1, day).toLocaleDateString(undefined, options);
 }
+
+// Alert times are shown as issued, in the local time of the alert's area.
+export function alertTime(time: string) {
+    const date = formatDate(time.slice(0, 10), { weekday: 'short', month: 'numeric', day: 'numeric' });
+    return `${date}, ${formatTime(time.slice(0, 16))}`;
+}

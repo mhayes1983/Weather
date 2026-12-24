@@ -142,7 +142,7 @@ The Maps page shows one map type at a time over an OpenStreetMap map, with Maine
 - **Temperature:** the NWS forecast for the coming hours, not observed values.
 - **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust. The colour between stations is the site's own estimate from those nearby, because NOAA has no shaded wind map a browser can load. It's left clear where no station is near, and a station much windier than those around it, such as a mountain top, colours only its own arrow, with the map left clear around it.
 - **Clouds:** GOES infrared satellite from NOAA nowCOAST.
-- **Lightning & warnings:** strike density from nowCOAST, under the current NWS warnings.
+- **Lightning & warnings:** strike density from nowCOAST, over the current NWS warnings, watches and advisories. Pointing at or tapping a shaded area names everything in effect there and when it ends, and the key lists the kinds in view with their colours.
 - **Snow depth:** the NOHRSC snow analysis, updated about daily.
 
 Outlooks, each with a key read from the service's own legend:
