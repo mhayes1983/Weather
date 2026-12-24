@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Weather.Core.Locations;
 using Weather.Core.Station;
 
@@ -53,6 +55,11 @@ public sealed record BackupPhone(
     string MorningTime,
     bool WatchEnabled = false,
     bool WatchShowsDays = false);
+
+/// <summary>How the file is read and written, here so the tests read files the way the app does.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(SettingsBackup))]
+public sealed partial class BackupJson : JsonSerializerContext;
 
 public static class SettingsBackups
 {

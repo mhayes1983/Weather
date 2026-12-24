@@ -200,7 +200,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 await ReadKeysAsync(settings));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
             // Deriving the key takes about a second, so it stays off the UI thread.
-            var json = JsonSerializer.Serialize(backup, AppJson.Default.SettingsBackup);
+            var json = JsonSerializer.Serialize(backup, BackupJson.Default.SettingsBackup);
             var encrypted = await Task.Run(() => SettingsCrypto.Encrypt(json, password));
             var saved = await SettingsFile.SaveAsync(Android.App.Application.Context, name, encrypted);
             result = new ExportResult(true, saved, null);
@@ -251,7 +251,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 return new ImportResult(false, decryptProblem ?? unreadable, null);
             }
 
-            backup = JsonSerializer.Deserialize(json, AppJson.Default.SettingsBackup);
+            backup = JsonSerializer.Deserialize(json, BackupJson.Default.SettingsBackup);
         }
         catch (Exception exception) when (exception is JsonException or IOException or NotSupportedException or Java.Lang.Exception)
         {

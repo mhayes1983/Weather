@@ -51,11 +51,28 @@ public class SettingsBackupTests
     [Fact]
     public void FileFromBeforeTheWatchReadsAsOff()
     {
-        var phone = System.Text.Json.JsonSerializer.Deserialize<BackupPhone>(
-            """{"alertsEnabled":true,"statusBarEnabled":false,"morningEnabled":true,"morningTime":"07:00"}""",
-            System.Text.Json.JsonSerializerOptions.Web)!;
+        // A version 2.0 file, read with the serializer the app uses.
+        var backup = System.Text.Json.JsonSerializer.Deserialize(
+            """
+            {"app":"personal-weather","version":1,"exported":"2026-12-13T12:00:00-05:00","browser":{"theme":"dark"},
+             "setup":{"zip":"04086","stationIds":[],"addedStationIds":[],"ambientStations":[]},
+             "phone":{"alertsEnabled":true,"statusBarEnabled":false,"morningEnabled":true,"morningTime":"07:00"},"keys":null}
+            """,
+            BackupJson.Default.SettingsBackup)!;
 
-        Assert.Equal(new BackupPhone(true, false, true, "07:00", false, false), phone);
+        Assert.Null(SettingsBackups.Problem(backup));
+        Assert.Equal(new BackupPhone(true, false, true, "07:00", false, false), backup.Phone);
+    }
+
+    [Fact]
+    public void WatchSettingsSurviveExportAndImport()
+    {
+        var phone = new BackupPhone(false, true, false, "06:30", true, true);
+        var backup = new SettingsBackup(SettingsBackups.AppName, SettingsBackups.CurrentVersion, DateTimeOffset.UnixEpoch, [], null, phone);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(backup, BackupJson.Default.SettingsBackup);
+
+        Assert.Equal(phone, System.Text.Json.JsonSerializer.Deserialize(json, BackupJson.Default.SettingsBackup)!.Phone);
     }
 
     [Fact]

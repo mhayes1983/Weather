@@ -93,8 +93,9 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                 </li>
                 <li>
                     <strong>Send weather to watch</strong>, off at first, sends your default station's name, latest reading and
-                    short forecast to the Personal Weather app on your Wear OS watch, which keeps only the latest of each. Your
-                    keys, ZIP code and location aren't sent. It goes through Google Play services, as all watch data does, and
+                    short forecast to the Personal Weather app on your Wear OS watch, which keeps only the latest of each. The
+                    name can be the station's town or neighbourhood, and the forecast includes your time zone. Your keys,
+                    ZIP code and coordinates aren't sent. It goes through Google Play services, as all watch data does, and
                     Google may relay it over the internet when the watch isn't near your phone. Turning it off removes it from
                     the watch. Steps, heart rate, calendar events and notifications on the watch face are shown by the watch
                     itself, and the app never receives them.

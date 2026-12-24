@@ -13,18 +13,17 @@ public sealed class PhoneListener : WearableListenerService
 {
     public override void OnDataChanged(DataEventBuffer events)
     {
-        var store = new WatchStore(this);
+        var received = new List<(string Path, string? Json)>();
         foreach (var change in Events(events))
         {
-            if (change.DataItem is not { Uri.Path: { } path } item)
+            if (change.DataItem is { Uri.Path: { } path } item)
             {
-                continue;
+                // Type 1 is a change and 2 is a delete.
+                received.Add((path, change.Type == DataEvent.TypeDeleted ? null : item.GetData() is { } data ? Encoding.UTF8.GetString(data) : null));
             }
-
-            // Type 1 is a change and 2 is a delete.
-            store.Save(path, change.Type == DataEvent.TypeDeleted ? null : item.GetData() is { } data ? Encoding.UTF8.GetString(data) : null);
         }
 
+        PhoneData.Inbox.Receive(new WatchStore(this), received);
         WeatherSource.UpdateAll(this);
     }
 

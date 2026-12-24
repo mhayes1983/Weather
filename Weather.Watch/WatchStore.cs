@@ -9,7 +9,7 @@ namespace Weather.Wear;
 /// The last reading, forecast and settings the phone sent, kept so the face can draw straight after a restart or
 /// while the phone is out of range. Turning the watch off in the phone app removes them.
 /// </summary>
-public sealed class WatchStore(Context context)
+public sealed class WatchStore(Context context) : IWatchParts
 {
     private readonly ISharedPreferences store = context.GetSharedPreferences("weather", FileCreationMode.Private)!;
 
@@ -21,7 +21,7 @@ public sealed class WatchStore(Context context)
 
     public bool Has(string path) => store.Contains(path);
 
-    /// <summary>Saves what arrived at a path, or removes it when <paramref name="json"/> is null.</summary>
+    /// <summary>Saves what arrived at a path, or removes it when <paramref name="json"/> is null. Only the inbox calls it.</summary>
     public void Save(string path, string? json)
     {
         using var edit = store.Edit()!;
