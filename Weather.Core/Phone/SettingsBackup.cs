@@ -45,7 +45,14 @@ public sealed record BackupSetup(
     List<string> AddedStationIds,
     List<AmbientStationSetting> AmbientStations);
 
-public sealed record BackupPhone(bool AlertsEnabled, bool StatusBarEnabled, bool MorningEnabled, string MorningTime);
+/// <summary>The watch settings came later, so a file without them reads as off, with hours.</summary>
+public sealed record BackupPhone(
+    bool AlertsEnabled,
+    bool StatusBarEnabled,
+    bool MorningEnabled,
+    string MorningTime,
+    bool WatchEnabled = false,
+    bool WatchShowsDays = false);
 
 public static class SettingsBackups
 {

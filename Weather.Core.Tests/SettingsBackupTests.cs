@@ -49,6 +49,16 @@ public class SettingsBackupTests
     }
 
     [Fact]
+    public void FileFromBeforeTheWatchReadsAsOff()
+    {
+        var phone = System.Text.Json.JsonSerializer.Deserialize<BackupPhone>(
+            """{"alertsEnabled":true,"statusBarEnabled":false,"morningEnabled":true,"morningTime":"07:00"}""",
+            System.Text.Json.JsonSerializerOptions.Web)!;
+
+        Assert.Equal(new BackupPhone(true, false, true, "07:00", false, false), phone);
+    }
+
+    [Fact]
     public void AnotherAccountsFileKeepsThisPhonesStations()
     {
         List<AmbientStationSetting> mine = [new(A, "Home", null, false, true), new(B, "Shed", "04011", true, false)];

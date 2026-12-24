@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Weather.Core.Models;
+using Weather.Core.Phone;
 using Weather.Core.Station;
 
 namespace Weather.Core.DailyForecast;
@@ -53,6 +54,27 @@ public sealed class DailyForecastService(
             message,
             forecast is null ? null : Today(forecast),
             forecast is null ? [] : RemainingDays(forecast));
+    }
+
+    /// <summary>
+    /// The coming hours and days for the watch, from the same cached forecast as the pages, so it makes no extra
+    /// calls. Null when the latest fetch failed or the station can't be located, so the watch keeps what it has.
+    /// </summary>
+    public async Task<WatchForecast?> GetWatchForecastAsync(string? stationId = null)
+    {
+        if (await directory.FindAsync(stationId) is not { CanLocate: true } station)
+        {
+            return null;
+        }
+
+        var (forecast, _, message) = await GetOutlookAsync(station);
+        return forecast is null || message is not null
+            ? null
+            : WatchDisplay.Forecast(
+                forecast.Hours.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value),
+                RemainingDays(forecast),
+                TimeZoneInfo.FindSystemTimeZoneById(forecast.TimeZoneId),
+                timeProvider.GetUtcNow());
     }
 
     /// <summary>Returns null when the ID is badly formed or the day can't be opened.</summary>

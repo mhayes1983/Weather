@@ -335,6 +335,37 @@ public class DailyForecastTests
     }
 
     [Fact]
+    public async Task WatchForecastUsesOnlyTheCachedOutlook()
+    {
+        var urls = new List<string>();
+        var service = Service(StubHttp.Json(url =>
+        {
+            urls.Add(url);
+            return Respond(url);
+        }));
+
+        await service.GetAsync();
+        var forecast = (await service.GetWatchForecastAsync())!;
+
+        Assert.Single(urls);
+        Assert.Equal("America/New_York", forecast.TimeZoneId);
+
+        // It's exactly noon, so the first hour still to come is 1pm.
+        Assert.Equal(
+            [new DateTimeOffset(2026, 10, 30, 13, 0, 0, TimeSpan.FromHours(-4)), new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.FromHours(-4))],
+            forecast.Hours.Select(hour => hour.At));
+        Assert.Equal([Today, Tomorrow, DayAfter], forecast.Days.Select(day => day.Date));
+    }
+
+    [Fact]
+    public async Task WatchForecastIsNullWhenItFailsOrCannotBeLocated()
+    {
+        Assert.Null(await Service(Failing(url => url.Contains("open-meteo"))).GetWatchForecastAsync());
+        Assert.Null(await Service(StubHttp.Json(Respond), key: null).GetWatchForecastAsync(Id));
+        Assert.Null(await Service(StubHttp.Json(Respond)).GetWatchForecastAsync("not an id!"));
+    }
+
+    [Fact]
     public async Task TodayStartsAtTheCurrentHour()
     {
         // TestData.Now is 16:00 UTC, which is noon in New York.

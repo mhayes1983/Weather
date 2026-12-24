@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Weather.Wear</RootNamespace>
+    <AssemblyName>Weather.Watch</AssemblyName>
+
+    <!-- The phone app's ID: the Wear OS Data Layer only joins apps with the same ID and signing key. -->
+    <ApplicationId>com.mhayes1983.weather</ApplicationId>
+
+    <!-- The phone app's project is the one place the version is set. -->
+    <PhoneProject>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\Weather.Android\Weather.Android.csproj'))</PhoneProject>
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match($(PhoneProject), 'ApplicationDisplayVersion.([0-9.]+)').Groups[1].Value)</ApplicationDisplayVersion>
+    <ApplicationVersion>$([System.Text.RegularExpressions.Regex]::Match($(PhoneProject), 'ApplicationVersion.([0-9]+)').Groups[1].Value)</ApplicationVersion>
+    <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
+
+    <!-- Many Wear OS watches run only 32-bit apps, whatever their processor. -->
+    <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Xamarin.AndroidX.Wear.WatchFace.Complications.Data.Source" Version="1.2.1.13" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Wearable" Version="119.0.0.6" />
+
+    <!-- The two above ask for different Activity versions, so both of its packages are raised to one. -->
+    <PackageReference Include="Xamarin.AndroidX.Activity" Version="1.12.4.1" />
+    <PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.12.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Weather.Core\Weather.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -17,6 +17,8 @@ public sealed class PhoneState
     private const string StatusBarName = "phone-status-bar";
     private const string MorningName = "phone-morning";
     private const string MorningTimeName = "phone-morning-time";
+    private const string WatchName = "phone-watch";
+    private const string WatchDaysName = "phone-watch-days";
     private const string SeenAlertsName = "phone-seen-alerts";
     private const string TemperatureName = "widget-temperature-f";
     private const string IconName = "widget-icon";
@@ -73,6 +75,20 @@ public sealed class PhoneState
             ? time
             : new TimeOnly(7, 0);
         set => Store.Set(MorningTimeName, value.ToString("HH:mm", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Whether the watch app is sent the default station's weather.</summary>
+    public bool WatchEnabled
+    {
+        get => Store.Get(WatchName, false);
+        set => Store.Set(WatchName, value);
+    }
+
+    /// <summary>Whether the watch face's columns show the next days rather than the next hours.</summary>
+    public bool WatchShowsDays
+    {
+        get => Store.Get(WatchDaysName, false);
+        set => Store.Set(WatchDaysName, value);
     }
 
     /// <summary>The alerts already notified: each ID with its event, one per line, so an update can be told from an upgrade.</summary>

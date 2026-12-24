@@ -45,6 +45,12 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         var context = Android.App.Application.Context;
         WeatherWidget.Redraw(context);
         StatusBarTemperature.Update(context, phone);
+        if (changed)
+        {
+            _ = WatchSync.ClearWeatherAsync(context);
+        }
+
+        _ = WatchSync.SendSettingsAsync(context, phone);
         PhoneWork.Schedule(context, refreshNow: changed);
     }
 
@@ -56,7 +62,9 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 AlertNotifier.CanNotify(Android.App.Application.Context),
                 phone.StatusBarEnabled,
                 phone.MorningEnabled,
-                phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture),
+                phone.WatchEnabled,
+                phone.WatchShowsDays),
             AppJson.Default.PhoneSettings);
 
     /// <summary>Turning alerts on asks for permission to notify, on Android 13 and later, at that moment.</summary>
@@ -93,6 +101,22 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         }
 
         MorningSummary.Schedule(Android.App.Application.Context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
+        return GetPhoneSettings();
+    }
+
+    /// <summary>
+    /// Whether the watch is sent the weather, and whether its columns show days rather than hours. Turning it off
+    /// removes what was sent.
+    /// </summary>
+    public string SetWatch(string value, string days)
+    {
+        var enabled = value == "true";
+        var turnedOn = enabled && !phone.WatchEnabled;
+        phone.WatchEnabled = enabled;
+        phone.WatchShowsDays = days == "true";
+        var context = Android.App.Application.Context;
+        _ = WatchSync.SendSettingsAsync(context, phone);
+        PhoneWork.Schedule(context, refreshNow: turnedOn);
         return GetPhoneSettings();
     }
 
@@ -172,7 +196,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 DateTimeOffset.Now,
                 browser,
                 settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
-                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture), phone.WatchEnabled, phone.WatchShowsDays),
                 await ReadKeysAsync(settings));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
             // Deriving the key takes about a second, so it stays off the UI thread.
@@ -307,8 +331,11 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             phone.StatusBarEnabled = settings.StatusBarEnabled;
             phone.MorningEnabled = settings.MorningEnabled;
             phone.MorningTime = TimeOnly.ParseExact(settings.MorningTime, "HH:mm", CultureInfo.InvariantCulture);
+            phone.WatchEnabled = settings.WatchEnabled;
+            phone.WatchShowsDays = settings.WatchShowsDays;
             var context = Android.App.Application.Context;
             StatusBarTemperature.Update(context, phone);
+            _ = WatchSync.SendSettingsAsync(context, phone);
             PhoneWork.Schedule(context, refreshNow: true);
             MorningSummary.Schedule(context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
         }

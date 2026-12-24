@@ -14,8 +14,8 @@
 
     <ApplicationTitle>Personal Weather</ApplicationTitle>
     <ApplicationId>com.mhayes1983.weather</ApplicationId>
-    <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>15</ApplicationVersion>
+    <ApplicationDisplayVersion>3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>16</ApplicationVersion>
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
 
     <!-- HybridWebView reads what the client sends with reflection. -->
@@ -44,6 +44,10 @@
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModel.Ktx" Version="2.9.3" />
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModelSavedState" Version="2.9.3" />
     <PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Ktx" Version="1.3.2" />
+
+    <!-- Sends the watch its weather. 119.0.0.4 is the newest that restores with the packages above: later ones
+         need a newer AndroidX Lifecycle than WorkManager 2.10 allows. -->
+    <PackageReference Include="Xamarin.GooglePlayServices.Wearable" Version="119.0.0.4" />
   </ItemGroup>
 
   <ItemGroup>

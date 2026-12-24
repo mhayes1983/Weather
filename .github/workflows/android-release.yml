@@ -82,9 +82,34 @@ jobs:
           -p:AndroidSigningKeyAlias=weather
           -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD
           -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
+      # The watch joins the phone app's data only with the same ID and signing key, so all three are signed here.
+      - name: Build signed watch app
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: >
+          dotnet publish Weather.Watch/Weather.Watch.csproj -c Release -o publish-watch
+          -p:AndroidKeyStore=true
+          "-p:AndroidSigningKeyStore=$env:RUNNER_TEMP\weather.keystore"
+          -p:AndroidSigningKeyAlias=weather
+          -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD
+          -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
+      - name: Build signed watch face
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./Weather.WatchFace/build.ps1 -KeyStore "$env:RUNNER_TEMP\weather.keystore" -KeyAlias weather -PasswordVariable ANDROID_KEYSTORE_PASSWORD
+      # The phone and watch apps share an ID, so their files would have the same name.
+      - name: Name the APKs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item publish/com.mhayes1983.weather-Signed.apk release/personal-weather-phone.apk
+          Copy-Item publish-watch/com.mhayes1983.weather-Signed.apk release/personal-weather-watch-app.apk
+          Copy-Item Weather.WatchFace/bin/com.mhayes1983.weather.watchface-Signed.apk release/personal-weather-watch-face.apk
       - name: Attach to a GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         # --target creates the tag at this commit when the release comes from a merge.
-        run: gh release create "${{ needs.version.outputs.tag }}" (Get-Item publish/*-Signed.apk) --target "${{ github.sha }}" --title "${{ needs.version.outputs.tag }}" --generate-notes
+        run: gh release create "${{ needs.version.outputs.tag }}" (Get-Item release/*.apk) --target "${{ github.sha }}" --title "${{ needs.version.outputs.tag }}" --generate-notes

@@ -3,6 +3,7 @@ using Android.App;
 using Android.Appwidget;
 using Android.Content;
 using Android.Widget;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
@@ -86,8 +87,7 @@ public sealed class WeatherWidget : AppWidgetProvider
         return views;
     }
 
-    public static string Degrees(double fahrenheit, bool celsius) =>
-        string.Create(CultureInfo.CurrentCulture, $"{Math.Round(celsius ? (fahrenheit - 32) * 5 / 9 : fahrenheit):0}°");
+    public static string Degrees(double fahrenheit, bool celsius) => WatchDisplay.Degrees(fahrenheit, celsius);
 
     /// <summary>The temperature with its unit, such as 72°F, for notifications, where nothing else says which.</summary>
     public static string DegreesWithUnit(double fahrenheit, bool celsius) => Degrees(fahrenheit, celsius) + (celsius ? "C" : "F");
