@@ -1,0 +1,874 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Watch Face Format has no includes or loops, so the four forecast columns and the three boxes are written out
+     in full. A change to one belongs in the others too. Weather comes from the watch app (Weather.Watch). -->
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+
+    <UserConfigurations>
+        <!-- Each theme is accent, text, then box and track. Text is nearly white, clock included, to read on a dim screen. -->
+        <ColorConfiguration id="theme" displayName="theme" defaultValue="0">
+            <ColorOption id="0" displayName="theme_sky" colors="#ff4fc3f7 #fff2fbff #ff12242e" />
+            <ColorOption id="1" displayName="theme_mint" colors="#ff5eead4 #fff0fffc #ff112826" />
+            <ColorOption id="2" displayName="theme_lime" colors="#ffbef264 #fffafff0 #ff1f2811" />
+            <ColorOption id="3" displayName="theme_amber" colors="#fffbbf24 #fffffaec #ff2b220d" />
+            <ColorOption id="4" displayName="theme_coral" colors="#ffff8a65 #fffff6f2 #ff2d1913" />
+            <ColorOption id="5" displayName="theme_rose" colors="#fff48fb1 #fffff4f7 #ff2c1820" />
+            <ColorOption id="6" displayName="theme_lavender" colors="#ffb39ddb #fff8f4ff #ff211c2b" />
+            <ColorOption id="7" displayName="theme_white" colors="#ffffffff #ffffffff #ff222222" />
+        </ColorConfiguration>
+        <ListConfiguration id="digits" displayName="digits" defaultValue="0">
+            <ListOption id="0" displayName="digits_bold" />
+            <ListOption id="1" displayName="digits_regular" />
+            <ListOption id="2" displayName="digits_light" />
+        </ListConfiguration>
+        <BooleanConfiguration id="seconds" displayName="seconds" defaultValue="FALSE" />
+        <BooleanConfiguration id="steps" displayName="steps" defaultValue="TRUE" />
+        <BooleanConfiguration id="battery" displayName="battery" defaultValue="TRUE" />
+    </UserConfigurations>
+
+    <Scene backgroundColor="#ff000000">
+        <!-- Steps towards the day's goal, on the left. The always-on display dims it, like everything but the seconds, which are hidden because it redraws once a minute. -->
+        <BooleanConfiguration id="steps">
+            <BooleanOption id="TRUE">
+                <Group name="steps" x="0" y="0" width="450" height="450">
+                    <Variant mode="AMBIENT" target="alpha" value="200" />
+                    <PartDraw x="0" y="0" width="450" height="450">
+                        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="235" endAngle="305">
+                            <Stroke color="[CONFIGURATION.theme.2]" thickness="14" cap="ROUND" />
+                        </Arc>
+                    </PartDraw>
+                    <PartDraw x="0" y="0" width="450" height="450">
+                        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="235" endAngle="235">
+                            <Transform target="endAngle" value="235 + 70 * clamp([STEP_COUNT] / [STEP_GOAL], 0, 1)" />
+                            <Stroke color="[CONFIGURATION.theme.0]" thickness="14" cap="ROUND" />
+                        </Arc>
+                    </PartDraw>
+                    <PartText x="0" y="208" width="84" height="34" pivotX="0.5" pivotY="0.5" angle="270">
+                        <Text align="CENTER" maxLines="1">
+                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [STEP_COUNT])" /></Template>
+                            </Font>
+                        </Text>
+                    </PartText>
+                    <PartImage x="35" y="270" width="27" height="27" tintColor="[CONFIGURATION.theme.0]">
+                        <Image resource="ic_steps" />
+                    </PartImage>
+                </Group>
+            </BooleanOption>
+            <BooleanOption id="FALSE">
+                <Group name="steps_off" x="0" y="0" width="1" height="1" />
+            </BooleanOption>
+        </BooleanConfiguration>
+
+        <!-- The watch's battery, on the right. Its start moves, so it fills upwards from the bottom. -->
+        <BooleanConfiguration id="battery">
+            <BooleanOption id="TRUE">
+                <Group name="battery" x="0" y="0" width="450" height="450">
+                    <Variant mode="AMBIENT" target="alpha" value="200" />
+                    <PartDraw x="0" y="0" width="450" height="450">
+                        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="55" endAngle="125">
+                            <Stroke color="[CONFIGURATION.theme.2]" thickness="14" cap="ROUND" />
+                        </Arc>
+                    </PartDraw>
+                    <PartDraw x="0" y="0" width="450" height="450">
+                        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="125" endAngle="125">
+                            <Transform target="startAngle" value="125 - 70 * clamp([BATTERY_PERCENT] / 100, 0, 1)" />
+                            <Stroke color="[CONFIGURATION.theme.0]" thickness="14" cap="ROUND" />
+                        </Arc>
+                    </PartDraw>
+                    <PartText x="366" y="208" width="84" height="34" pivotX="0.5" pivotY="0.5" angle="90">
+                        <Text align="CENTER" maxLines="1">
+                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                <Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>
+                            </Font>
+                        </Text>
+                    </PartText>
+                    <PartImage x="388" y="270" width="27" height="27" tintColor="[CONFIGURATION.theme.0]">
+                        <Image resource="ic_battery" />
+                    </PartImage>
+                </Group>
+            </BooleanOption>
+            <BooleanOption id="FALSE">
+                <Group name="battery_off" x="0" y="0" width="1" height="1" />
+            </BooleanOption>
+        </BooleanConfiguration>
+
+        <PartText x="115" y="34" width="220" height="32">
+            <Variant mode="AMBIENT" target="alpha" value="210" />
+            <Text align="CENTER" maxLines="1">
+                <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]">
+                    <Template>%s, %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[MONTH_S]" /><Parameter expression="[DAY]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <ListConfiguration id="digits">
+            <ListOption id="0">
+                <DigitalClock x="70" y="53" width="310" height="112">
+                    <Variant mode="AMBIENT" target="alpha" value="230" />
+                    <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="310" height="112">
+                        <Font family="SYNC_TO_DEVICE" size="112" weight="BOLD" color="[CONFIGURATION.theme.1]" />
+                    </TimeText>
+                </DigitalClock>
+            </ListOption>
+            <ListOption id="1">
+                <DigitalClock x="70" y="53" width="310" height="112">
+                    <Variant mode="AMBIENT" target="alpha" value="230" />
+                    <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="310" height="112">
+                        <Font family="SYNC_TO_DEVICE" size="112" weight="NORMAL" color="[CONFIGURATION.theme.1]" />
+                    </TimeText>
+                </DigitalClock>
+            </ListOption>
+            <ListOption id="2">
+                <DigitalClock x="70" y="53" width="310" height="112">
+                    <Variant mode="AMBIENT" target="alpha" value="230" />
+                    <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="310" height="112">
+                        <Font family="SYNC_TO_DEVICE" size="112" weight="LIGHT" color="[CONFIGURATION.theme.1]" />
+                    </TimeText>
+                </DigitalClock>
+            </ListOption>
+        </ListConfiguration>
+
+        <BooleanConfiguration id="seconds">
+            <BooleanOption id="TRUE">
+                <DigitalClock x="369" y="120" width="36" height="32">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <TimeText format="ss" align="START" x="0" y="0" width="36" height="32">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]" />
+                    </TimeText>
+                </DigitalClock>
+            </BooleanOption>
+            <BooleanOption id="FALSE">
+                <Group name="seconds_off" x="0" y="0" width="1" height="1" />
+            </BooleanOption>
+        </BooleanConfiguration>
+
+        <!-- The default station's temperature and sky, or why there's none. -->
+        <ComplicationSlot x="64" y="152" width="322" height="42" slotId="0" name="current" displayName="slot_current" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+            <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.CurrentSource" primaryProviderType="LONG_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Variant mode="AMBIENT" target="alpha" value="220" />
+            <BoundingBox x="0" y="0" width="322" height="42" />
+            <Complication type="LONG_TEXT">
+                <PartImage x="4" y="2" width="38" height="38" tintColor="[CONFIGURATION.theme.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 16]]></Expression>
+                    </Expressions>
+                    <Compare expression="long">
+                        <PartText x="50" y="1" width="270" height="40">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="50" y="1" width="270" height="40">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="32" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="3" width="318" height="32">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="24" color="[CONFIGURATION.theme.1]">Install the watch app</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- The next hours or days, whichever the phone app is set to: label, sky and temperature. -->
+        <ComplicationSlot x="61" y="196" width="82" height="112" slotId="1" name="column_1" displayName="slot_column_1" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
+            <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.Column1Source" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingBox x="0" y="0" width="82" height="112" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="82" height="30">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="24" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="20" y="29" width="42" height="42" tintColor="[CONFIGURATION.theme.1]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="widest"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                        <Expression name="wide"><![CDATA[textLength([COMPLICATION.TEXT]) > 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="widest">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="wide">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="32" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="38" width="82" height="38">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.1]">--</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="143" y="196" width="82" height="112" slotId="2" name="column_2" displayName="slot_column_2" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
+            <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.Column2Source" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingBox x="0" y="0" width="82" height="112" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="82" height="30">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="24" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="20" y="29" width="42" height="42" tintColor="[CONFIGURATION.theme.1]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="widest"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                        <Expression name="wide"><![CDATA[textLength([COMPLICATION.TEXT]) > 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="widest">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="wide">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="32" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="38" width="82" height="38">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.1]">--</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="225" y="196" width="82" height="112" slotId="3" name="column_3" displayName="slot_column_3" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
+            <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.Column3Source" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingBox x="0" y="0" width="82" height="112" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="82" height="30">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="24" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="20" y="29" width="42" height="42" tintColor="[CONFIGURATION.theme.1]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="widest"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                        <Expression name="wide"><![CDATA[textLength([COMPLICATION.TEXT]) > 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="widest">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="wide">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="32" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="38" width="82" height="38">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.1]">--</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="307" y="196" width="82" height="112" slotId="4" name="column_4" displayName="slot_column_4" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
+            <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.Column4Source" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingBox x="0" y="0" width="82" height="112" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="82" height="30">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="24" weight="SEMI_BOLD" color="[CONFIGURATION.theme.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="20" y="29" width="42" height="42" tintColor="[CONFIGURATION.theme.1]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="widest"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                        <Expression name="wide"><![CDATA[textLength([COMPLICATION.TEXT]) > 4]]></Expression>
+                    </Expressions>
+                    <Compare expression="widest">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="wide">
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="72" width="82" height="38">
+                            <Text align="CENTER" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" size="32" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="38" width="82" height="38">
+                    <Text align="CENTER" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.1]">--</Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+        <PartDraw x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="230" />
+            <Rectangle x="142" y="202" width="2" height="100"><Fill color="[CONFIGURATION.theme.2]" /></Rectangle>
+            <Rectangle x="224" y="202" width="2" height="100"><Fill color="[CONFIGURATION.theme.2]" /></Rectangle>
+            <Rectangle x="306" y="202" width="2" height="100"><Fill color="[CONFIGURATION.theme.2]" /></Rectangle>
+        </PartDraw>
+
+        <!-- Four boxes: unread notifications, which stays, and three to choose. -->
+        <PartDraw x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="230" />
+            <RoundRectangle x="72" y="314" width="149" height="42" cornerRadiusX="14" cornerRadiusY="14"><Fill color="[CONFIGURATION.theme.2]" /></RoundRectangle>
+            <RoundRectangle x="229" y="314" width="149" height="42" cornerRadiusX="14" cornerRadiusY="14"><Fill color="[CONFIGURATION.theme.2]" /></RoundRectangle>
+            <RoundRectangle x="92" y="362" width="129" height="42" cornerRadiusX="20" cornerRadiusY="20"><Fill color="[CONFIGURATION.theme.2]" /></RoundRectangle>
+            <RoundRectangle x="229" y="362" width="129" height="42" cornerRadiusX="20" cornerRadiusY="20"><Fill color="[CONFIGURATION.theme.2]" /></RoundRectangle>
+        </PartDraw>
+        <Group name="notifications" x="72" y="314" width="149" height="42">
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <PartImage x="9" y="7" width="28" height="28" tintColor="[CONFIGURATION.theme.0]">
+                <Image resource="ic_bell" />
+            </PartImage>
+            <PartText x="40" y="5" width="98" height="32">
+                <Text align="END" maxLines="1">
+                    <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                        <Template>%s<Parameter expression="[UNREAD_NOTIFICATION_COUNT]" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
+        </Group>
+        <ComplicationSlot x="229" y="314" width="149" height="42" slotId="5" name="top_right" displayName="slot_top_right" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingRoundBox x="0" y="0" width="149" height="42" cornerRadius="14" />
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="149" height="42">
+                            <PartImage x="9" y="7" width="28" height="28" tintColor="[CONFIGURATION.theme.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="38" y="5" width="104" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="38" y="5" width="104" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="133" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="133" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="149" height="42">
+                            <PartImage x="9" y="7" width="28" height="28" tintColor="[CONFIGURATION.theme.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="38" y="5" width="104" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="38" y="5" width="104" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="133" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="24" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="133" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="60" y="6" width="30" height="30" tintColor="[CONFIGURATION.theme.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="59" y="5" width="32" height="32">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY">
+                <Group name="empty" x="0" y="0" width="1" height="1" />
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="92" y="362" width="129" height="42" slotId="6" name="bottom_left" displayName="slot_bottom_left" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="SHORT_TEXT" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingRoundBox x="0" y="0" width="129" height="42" cornerRadius="20" />
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="129" height="42">
+                            <PartImage x="9" y="9" width="24" height="24" tintColor="[CONFIGURATION.theme.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="129" height="42">
+                            <PartImage x="9" y="9" width="24" height="24" tintColor="[CONFIGURATION.theme.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="50" y="6" width="30" height="30" tintColor="[CONFIGURATION.theme.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="49" y="5" width="32" height="32">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY">
+                <Group name="empty" x="0" y="0" width="1" height="1" />
+            </Complication>
+        </ComplicationSlot>
+        <!-- No tint here: heart rate, the default, has a red icon, and a tint multiplies with it to almost black. -->
+        <ComplicationSlot x="229" y="362" width="129" height="42" slotId="7" name="bottom_right" displayName="slot_bottom_right" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
+            <Variant mode="AMBIENT" target="alpha" value="200" />
+            <BoundingRoundBox x="0" y="0" width="129" height="42" cornerRadius="20" />
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="129" height="42">
+                            <PartImage x="9" y="9" width="24" height="24">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="has_icon">
+                        <Group name="with_icon" x="0" y="0" width="129" height="42">
+                            <PartImage x="9" y="9" width="24" height="24">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                                </Expressions>
+                                <Compare expression="long">
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText x="33" y="5" width="87" height="32">
+                                        <Text align="END" ellipsis="TRUE" maxLines="1">
+                                            <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </Group>
+                    </Compare>
+                    <Default>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 5]]></Expression>
+                            </Expressions>
+                            <Compare expression="long">
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Compare>
+                            <Default>
+                                <PartText x="8" y="5" width="113" height="32">
+                                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                                        <Font family="SYNC_TO_DEVICE" size="27" weight="BOLD" color="[CONFIGURATION.theme.1]">
+                                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                        </Font>
+                                    </Text>
+                                </PartText>
+                            </Default>
+                        </Condition>
+                    </Default>
+                </Condition>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="50" y="6" width="30" height="30">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="49" y="5" width="32" height="32">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY">
+                <Group name="empty" x="0" y="0" width="1" height="1" />
+            </Complication>
+        </ComplicationSlot>
+    </Scene>
+</WatchFace>

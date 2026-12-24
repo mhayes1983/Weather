@@ -83,6 +83,9 @@ export interface PhoneSettings {
     morningEnabled: boolean;
     /** HH:mm in the phone's local time. */
     morningTime: string;
+    /** Whether the watch is sent the weather, and whether its columns show days rather than hours. */
+    watchEnabled: boolean;
+    watchShowsDays: boolean;
 }
 
 /**
@@ -112,6 +115,11 @@ export function setStatusBar(enabled: boolean) {
 
 export function setMorningSummary(enabled: boolean, time: string) {
     return setPhoneSetting('SetMorningSummary', [String(enabled), time]);
+}
+
+/** Turning the watch off removes what was sent to it. */
+export function setWatch(enabled: boolean, showsDays: boolean) {
+    return setPhoneSetting('SetWatch', [String(enabled), String(showsDays)]);
 }
 
 /** Asks for approximate location once and returns its ZIP code, or why there isn't one. */

@@ -22,6 +22,7 @@ It opens on Topsham, ME (04086) and works with any US ZIP code. It shows current
 - ZIP code search
 - Station lookups and looked-up stations limited per address, to protect the shared Weather Underground allowance
 - Usable on a phone, and as an Android app with a home screen widget, alert notifications, the temperature in the status bar, a morning summary, pull to refresh, Use my location in setup, settings export and import, and Material You colours
+- A customizable Wear OS watch face showing your default station's weather, fed by the Android app
 
 ## Forecast sources
 
@@ -199,6 +200,8 @@ Select a station and click its star to make it your default. It then opens on ev
 | `Weather.Core.Tests` | Unit tests |
 | `Weather.Server` | ASP.NET Core API, which also serves the website |
 | `Weather.Android` | .NET MAUI app that runs `Weather.Core` on the phone and hosts the website's client, with its own `Weather.Android.slnx` |
+| `Weather.Watch` | Wear OS app that supplies the weather the phone app sends to watch faces |
+| `Weather.WatchFace` | The watch face, in Watch Face Format XML with no code, built by its `build.ps1` |
 | `weather.client` | React and TypeScript website |
 
 ## Settings
@@ -273,7 +276,7 @@ To add a forecast source, implement `IForecastSource` in `Weather.Core/Sources` 
 
 `Weather.Android` runs `Weather.Core` on the phone, with no server, and shows the website's client built with `--mode app`. Setup asks for a ZIP code and optional Weather Underground, Ambient Weather, WeatherAPI.com, AirNow, Pirate Weather, Visual Crossing and Tomorrow.io keys and MET Norway's app name and contact, which stay on the phone. Anything you skip uses Open-Meteo instead. Setup takes keys for any number of Ambient Weather accounts, then **Find my stations** lists their devices to name, give a ZIP code, show or hide, and choose the home station. **Use my location** fills in the ZIP code: it asks for approximate location once, and Android's geocoder turns it into a ZIP code. The location isn't kept, and because it's approximate it can land in a neighbouring ZIP code near a boundary, so check the one it fills in. To find the nearest Weather Underground station, search that ZIP code under **Change station**.
 
-The app's pages are in a bar along the bottom (Station, Daily, Maps, Temps and Storm), in place of the site's menu, and the gear in the top bar opens a Settings page with sections for Display (theme and °F/°C), Notifications, Backup, Data & keys and About (Help, Terms, Privacy and the version).
+The app's pages are in a bar along the bottom (Station, Daily, Maps, Temps and Storm), in place of the site's menu, and the gear in the top bar opens a Settings page with sections for Display (theme and °F/°C), Notifications, Watch, Backup, Data & keys and About (Help, Terms, Privacy and the version).
 
 A home screen widget shows the default station's temperature and sky, today's high and low and the time of the reading, and opens the app when tapped. The **Notifications** section of Settings has three switches, all off at first and all for the default station:
 
@@ -283,7 +286,7 @@ A home screen widget shows the default station's temperature and sky, today's hi
 
 The widget, alerts and status bar follow the default station, any name you give it and the °F/°C setting. While any of them is in use, WorkManager refreshes every 15 minutes, or 30 for a Weather Underground station because of its shared quota, only with a network connection. A failed refresh keeps the last values and their time, and posts nothing, so it never looks like "no alerts". The morning summary is its own daily job, timed in the phone's time zone so a clock change doesn't move it. A failed forecast or alert check is tried again about 3 and 9 minutes later, after the app's short cache of the failure has expired. After that it posts what it has: an earlier forecast for today if the app has one, saying so, and "Alerts couldn't be checked" rather than leaving alerts out. Only those few values, the alert IDs already shown and the three settings are kept, in the app's preferences.
 
-**Export settings**, in the **Backup** section, asks for a password (8 characters or more, typed twice) and saves a file encrypted with it (AES-256-GCM, with the key from PBKDF2-SHA256) to Downloads (Android 10 and later) with your stations, the names you've given them, the default station, card and chart layouts, storm towns and manual rows, theme, unit, setup's ZIP code and station choices, and the Notifications switches. It holds the keys too (the Ambient Weather accounts and MET Norway's User-Agent with them), so another phone, or this one after a reinstall, is set up in one step; they're read and written by the app itself and never reach the page. The password isn't kept, so a forgotten one can't be recovered. **Import settings** asks for the password, then reads the file back, checking all of it before anything changes. The file's keys replace the phone's, a key it doesn't have stays, and its Ambient Weather accounts are added to the phone's, which stay as they are. Every file is encrypted; one without a password is refused. A file with keys but no setup can only be imported on a phone that has been set up, and if the phone can't save the keys, the ones already written are put back and nothing else changes. Ambient Weather device IDs come from each account's key, so the file's station names, ZIP codes and home choice apply only to devices on the same account. The phone's own settings for its other devices stay, and another account's home choice never replaces this phone's.
+**Export settings**, in the **Backup** section, asks for a password (8 characters or more, typed twice) and saves a file encrypted with it (AES-256-GCM, with the key from PBKDF2-SHA256) to Downloads (Android 10 and later) with your stations, the names you've given them, the default station, card and chart layouts, storm towns and manual rows, theme, unit, setup's ZIP code and station choices, and the Notifications and Watch settings. It holds the keys too (the Ambient Weather accounts and MET Norway's User-Agent with them), so another phone, or this one after a reinstall, is set up in one step; they're read and written by the app itself and never reach the page. The password isn't kept, so a forgotten one can't be recovered. **Import settings** asks for the password, then reads the file back, checking all of it before anything changes. The file's keys replace the phone's, a key it doesn't have stays, and its Ambient Weather accounts are added to the phone's, which stay as they are. Every file is encrypted; one without a password is refused. A file with keys but no setup can only be imported on a phone that has been set up, and if the phone can't save the keys, the ones already written are put back and nothing else changes. Ambient Weather device IDs come from each account's key, so the file's station names, ZIP codes and home choice apply only to devices on the same account. The phone's own settings for its other devices stay, and another account's home choice never replaces this phone's.
 
 On Android 12 and later, the Auto theme takes its colours from the wallpaper (Material You): the background, cards, borders, text and switches. Light and Dark keep the app's own colours, as does the website.
 
@@ -295,7 +298,29 @@ With the phone attached by USB:
 dotnet build Weather.Android/Weather.Android.csproj -t:Run -f net10.0-android
 ```
 
-To release a version, raise `ApplicationDisplayVersion` and `ApplicationVersion` in `Weather.Android.csproj`. When that reaches `master`, `.github/workflows/android-release.yml` builds the signed APK and publishes an `android-v{version}` release. A local build is signed with that machine's debug key, so it can't update a released APK, or the other way round.
+To release a version, raise `ApplicationDisplayVersion` and `ApplicationVersion` in `Weather.Android.csproj`, which the watch app and face use too. When that reaches `master`, `.github/workflows/android-release.yml` builds the signed phone app, watch app and watch face and publishes them as an `android-v{version}` release. A local build is signed with that machine's debug key, so it can't update a released APK, or the other way round.
+
+### Watch face
+
+The Personal Weather watch face is for Wear OS 5 and later, and laid out for a round watch such as the Pixel Watch. It shows the date and time, the default station's temperature and sky, four forecast columns, unread notifications, three boxes, and arcs for steps and the watch's battery. Its editor on the watch has eight colours, bold, regular or light digits, seconds, each arc on or off, and what the three boxes show (sunrise and sunset, the next event and heart rate at first).
+
+Two apps go on the watch. Watch Face Format faces can't hold code, so the face (`Weather.WatchFace`) gets its weather from the watch app (`Weather.Watch`), and that gets it from the phone app. The phone does all the fetching, so no keys, ZIP code or coordinates go to the watch.
+
+1. On the phone, open Settings and turn on **Send weather to watch**. **Columns show** switches the four columns between the next hours and the next days.
+2. Install the watch app, then the watch face, on the watch.
+3. Hold a finger on the watch's face, add Personal Weather, and use its edit button to change it.
+
+The phone sends the weather every 15 minutes, or 30 for a Weather Underground station. The watch keeps the last reading, 24 hours and 6 days, so the columns keep moving while the phone is out of range, but a reading more than 2 hours old is no longer shown. Tapping the weather shows the station and when it was read, and can ask the phone to refresh.
+
+**The phone app, watch app and face must come from the same place**, either all from one GitHub release or all built on one machine, because the phone and watch only share data when their signing keys match. Changing from one to the other means uninstalling, which erases the phone app's setup and keys, so export your settings first.
+
+Either way needs `adb`, from the Android SDK. On the watch, turn on Developer options and **Wireless debugging**, on the same Wi-Fi as the computer. Its **Pair new device** shows the address and code for `adb pair`; then use `adb connect` with the address on the Wireless debugging screen.
+
+For a GitHub release, install the two watch files with `adb -s <watch> install -r`, the watch app first. To build both on Windows and install them:
+
+```powershell
+.\install-watch.ps1
+```
 
 ## API
 

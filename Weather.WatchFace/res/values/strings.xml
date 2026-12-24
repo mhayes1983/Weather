@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="face_name">Personal Weather</string>
+    <string name="theme">Color</string>
+    <string name="theme_sky">Sky blue</string>
+    <string name="theme_mint">Mint</string>
+    <string name="theme_lime">Lime</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_coral">Coral</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_lavender">Lavender</string>
+    <string name="theme_white">White</string>
+    <string name="digits">Clock digits</string>
+    <string name="digits_bold">Bold</string>
+    <string name="digits_regular">Regular</string>
+    <string name="digits_light">Light</string>
+    <string name="seconds">Seconds</string>
+    <string name="steps">Steps arc</string>
+    <string name="battery">Battery arc</string>
+    <string name="slot_current">Current weather</string>
+    <string name="slot_column_1">Forecast 1</string>
+    <string name="slot_column_2">Forecast 2</string>
+    <string name="slot_column_3">Forecast 3</string>
+    <string name="slot_column_4">Forecast 4</string>
+    <string name="slot_top_right">Top right box</string>
+    <string name="slot_bottom_left">Bottom left box</string>
+    <string name="slot_bottom_right">Bottom right box</string>
+</resources>

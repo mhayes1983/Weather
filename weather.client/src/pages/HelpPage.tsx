@@ -261,6 +261,13 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 is sent.
             </p>
             <p>
+                For a Wear OS 5 or later watch there's a Personal Weather watch face, which needs the watch app installed too.
+                Turn on <strong>Send weather to watch</strong> in Settings, and choose whether its four columns show the
+                next hours or the next days. It shows your default station, and its colour, clock, arcs and three of its boxes
+                can be changed on the watch. The hours keep moving while your phone is out of range, but a reading more
+                than 2 hours old isn't shown. Tap the weather on the watch to see when it was read or to refresh it.
+            </p>
+            <p>
                 <strong>Use my location</strong> in setup fills in your ZIP code from your approximate location. In
                 the <strong>Backup</strong> section of Settings, <strong>Export settings</strong> saves your stations, names, layouts,
                 storm towns, settings and keys to a file in Downloads (Android 10 and later), encrypted with a password
