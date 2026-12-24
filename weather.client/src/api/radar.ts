@@ -2,7 +2,10 @@ export type MapModeId =
     | 'radar' | 'precipType' | 'temperature' | 'wind' | 'clouds' | 'lightning' | 'snowDepth'
     | 'rainfall' | 'winter' | 'severe' | 'tropical' | 'smoke';
 
-export interface WmsLayer {
+import { hazardLayer, hazardService } from './hazards.ts';
+
+// An ArcGIS layer drawn under a mode's own.
+export interface OverlayLayer {
     service: string;
     layer: string;
     attribution: string;
@@ -26,7 +29,7 @@ export interface MapMode {
     refreshMs: number;
     note: string;
     // Shown with the main layer, always at its newest time.
-    overlay?: WmsLayer;
+    overlay?: OverlayLayer;
     // What each block of a legend image means, left to right. The image must be
     // divided into this many equal blocks.
     legendKey?: LegendKeyEntry[];
@@ -36,7 +39,7 @@ export interface MapMode {
     // A page that explains colours the legend doesn't cover.
     noteLink?: { href: string; text: string };
     // A legend the page draws itself, for a mode whose service has none it can use.
-    legend?: 'temperature' | 'wind';
+    legend?: 'temperature' | 'wind' | 'hazards';
     // What a mode that doesn't animate shows, in the page heading.
     latestLabel?: string;
     // Swatches from the ArcGIS service's own legend, for a layer.
@@ -173,7 +176,7 @@ export const mapModes: MapMode[] = [
         opacity: 1,
         // Most stations report hourly.
         refreshMs: 600_000,
-        note: 'Wind is measured at weather stations, not forecast, so it shows only where there\'s a station, and fewer stations show when zoomed out. Each arrow points the way the wind is blowing, coloured by its sustained speed and labelled in mph, with any gust after G. A dot with no number is calm. Point at or tap a station for its name and time.',
+        note: 'Wind is measured at weather stations, not forecast, and fewer stations show when zoomed out. The colour between stations is this site\'s estimate from the ones nearby, and is left clear where none is near. A station much windier than those around it, such as a mountain top, colours only its own arrow, with the map left clear around it. Each arrow points the way the wind is blowing, coloured by its sustained speed and labelled in mph, with any gust after G. A dot with no number is calm. Point at or tap a station for its name and time.',
         legend: 'wind',
         latestLabel: 'Latest reports',
     },
@@ -203,15 +206,16 @@ export const mapModes: MapMode[] = [
         kind: 'wms',
         service: `${nowCoast}/lightning_detection/ldn_lightning_strike_density/ows`,
         layer: 'ldn_lightning_strike_density',
-        attribution: `Lightning and warnings: ${noaa}`,
+        attribution: `Lightning: ${noaa}`,
         animated: true,
         opacity: 0.85,
         refreshMs: 300_000,
-        note: 'Lightning is strikes in each 15 minutes, shown by the scale. Shaded areas are current NWS warnings, watches and advisories, in the National Weather Service\'s hazard colours.',
-        noteLink: { href: 'https://www.weather.gov/help-map', text: 'See what each warning colour means' },
+        note: 'Lightning is strikes in each 15 minutes, shown by its scale. Shaded areas are current NWS warnings, watches and advisories. Point at or tap one to see what it is and when it ends, in the area\'s own time.',
+        noteLink: { href: 'https://www.weather.gov/help-map', text: 'See every warning colour' },
+        legend: 'hazards',
         overlay: {
-            service: `${opengeo}/wwa/hazards/ows`,
-            layer: 'hazards',
+            service: hazardService,
+            layer: hazardLayer,
             attribution: `Warnings: ${noaa}`,
         },
     },

@@ -1,15 +1,9 @@
 import type { WeatherAlert } from '../api/alerts';
-import { formatDate, formatTime } from '../localTime';
+import { alertTime } from '../localTime';
 
 interface AlertPanelProps {
     alert: WeatherAlert;
     defaultOpen?: boolean;
-}
-
-// Alert times are shown as issued, in the local time of the alert's area.
-function alertTime(time: string) {
-    const date = formatDate(time.slice(0, 10), { weekday: 'short', month: 'numeric', day: 'numeric' });
-    return `${date}, ${formatTime(time.slice(0, 16))}`;
 }
 
 function AlertPanel({ alert, defaultOpen = false }: AlertPanelProps) {
