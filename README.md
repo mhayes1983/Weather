@@ -140,7 +140,7 @@ The Maps page shows one map type at a time over an OpenStreetMap map, with Maine
 - **Radar:** NOAA/NWS base reflectivity, with a two-hour loop. Snow can look weaker than it is.
 - **Precip type:** rain, snow, convective rain and hail from the same NOAA service. It has no sleet or freezing rain category.
 - **Temperature:** the NWS forecast for the coming hours, not observed values.
-- **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust. The colour between stations is the site's own estimate from those nearby, because NOAA has no shaded wind map a browser can load. It's left clear where no station is near, and a station much windier than those around it, such as a mountain top, colours only its own arrow.
+- **Wind:** the latest measured wind at weather stations, from NOAA's surface observations. Each station is an arrow coloured by sustained speed, labelled in mph with any gust. The colour between stations is the site's own estimate from those nearby, because NOAA has no shaded wind map a browser can load. It's left clear where no station is near, and a station much windier than those around it, such as a mountain top, colours only its own arrow, with the map left clear around it.
 - **Clouds:** GOES infrared satellite from NOAA nowCOAST.
 - **Lightning & warnings:** strike density from nowCOAST, under the current NWS warnings.
 - **Snow depth:** the NOHRSC snow analysis, updated about daily.

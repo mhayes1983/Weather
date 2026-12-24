@@ -48,6 +48,28 @@ public class SettingsBackupTests
         Assert.NotEmpty(why);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void OnlyAPhoneNotSetUpNeedsAFileWithSetup(bool fileHasSetup, bool phoneIsSetUp, bool accepted)
+    {
+        // Keys don't make up for a missing setup, because they need one to be saved with.
+        var backup = fileHasSetup ? Valid() : Valid() with { Setup = null, Keys = Keys() };
+
+        Assert.Null(SettingsBackups.Problem(backup));
+        var problem = SettingsBackups.SetupProblem(backup, phoneIsSetUp);
+        if (accepted)
+        {
+            Assert.Null(problem);
+        }
+        else
+        {
+            Assert.StartsWith("That file has no location or stations.", problem);
+        }
+    }
+
     [Fact]
     public void FileFromBeforeTheWatchReadsAsOff()
     {

@@ -51,6 +51,11 @@ const fullReachPixels = 170;
 const fullFadePixels = 100;
 const fullSoftenPixels = 25;
 
+// Around a station left out of the shading, how far it's fully clear and where the shading is back to normal. Both are
+// at least a cell or two, so the clearing is never lost between cells.
+const fullClearPixels = 10;
+const fullClearedPixels = 28;
+
 // Zoomed out past here, those distances shrink with the map, so a station never colours more than about 200 miles.
 const widestReachZoom = 6;
 
@@ -83,7 +88,8 @@ export interface WindShade {
 }
 
 // Whether a reading is far above what the stations around it suggest, as a mountain top's is. Its arrow still shows,
-// but shading its valleys the same would mislead.
+// but shading its valleys the same would mislead, and shading its own spot like the valleys would hide the wind there,
+// so the map is left clear around it.
 export function standsAbove(mph: number, around: number) {
     return mph > around * 2 && mph > around + 25;
 }
@@ -95,6 +101,8 @@ export function shadeWind(reports: WindReport[], area: Area, zoom: number): Wind
     const reachPixels = fullReachPixels * shrink;
     const fadePixels = fullFadePixels * shrink;
     const softenPixels = fullSoftenPixels * shrink;
+    const clearPixels = Math.max(fullClearPixels * shrink, cellPixels);
+    const clearedPixels = Math.max(fullClearedPixels * shrink, 2 * cellPixels);
     const topLeft = toPixel(area.north, area.west, gridZoom);
     const bottomRight = toPixel(area.south, area.east, gridZoom);
     const width = Math.max(1, Math.ceil((bottomRight.x - topLeft.x) / cellPixels));
@@ -113,26 +121,31 @@ export function shadeWind(reports: WindReport[], area: Area, zoom: number): Wind
         return distance >= reachPixels ? 0 : ((reachPixels - distance) / (reachPixels * (distance + softenPixels))) ** 2;
     }
 
-    // Only the cells within reach of the station are visited, so thousands of stations stay quick.
-    function add(station: { x: number; y: number; mph: number }) {
+    // Visits only the cells within a radius of the station, so thousands of stations stay quick.
+    function eachCellNear(station: { x: number; y: number }, radius: number, visit: (cell: number, distance: number) => void) {
         const cells = (position: number, count: number) => [
-            Math.max(0, Math.floor((position - reachPixels) / cellPixels)),
-            Math.min(count - 1, Math.ceil((position + reachPixels) / cellPixels)),
+            Math.max(0, Math.floor((position - radius) / cellPixels)),
+            Math.min(count - 1, Math.ceil((position + radius) / cellPixels)),
         ];
         const [left, right] = cells(station.x, width);
         const [top, bottom] = cells(station.y, height);
         for (let row = top; row <= bottom; row++) {
             for (let column = left; column <= right; column++) {
                 const distance = Math.hypot((column + 0.5) * cellPixels - station.x, (row + 0.5) * cellPixels - station.y);
-                const weight = weightAt(distance);
-                if (weight > 0) {
-                    const cell = row * width + column;
-                    total[cell] += weight * station.mph;
-                    weights[cell] += weight;
-                    nearest[cell] = Math.min(nearest[cell], distance);
+                if (distance < radius) {
+                    visit(row * width + column, distance);
                 }
             }
         }
+    }
+
+    function add(station: { x: number; y: number; mph: number }) {
+        eachCellNear(station, reachPixels, (cell, distance) => {
+            const weight = weightAt(distance);
+            total[cell] += weight * station.mph;
+            weights[cell] += weight;
+            nearest[cell] = Math.min(nearest[cell], distance);
+        });
     }
 
     // What the other stations say a station's own wind should be. Only fast ones are asked, which are few.
@@ -150,10 +163,13 @@ export function shadeWind(reports: WindReport[], area: Area, zoom: number): Wind
         return weight > 0 ? sum / weight : undefined;
     }
 
+    const leftOut: typeof stations = [];
     for (const station of stations) {
         const expected = station.mph > 25 ? around(station) : undefined;
         if (expected === undefined || !standsAbove(station.mph, expected)) {
             add(station);
+        } else {
+            leftOut.push(station);
         }
     }
 
@@ -164,6 +180,13 @@ export function shadeWind(reports: WindReport[], area: Area, zoom: number): Wind
             mph[cell] = total[cell] / weights[cell];
             solidity[cell] = Math.min(1, (reachPixels - nearest[cell]) / (reachPixels - fadePixels));
         }
+    }
+
+    for (const station of leftOut) {
+        eachCellNear(station, clearedPixels, (cell, distance) => {
+            const share = Math.max(0, (distance - clearPixels) / (clearedPixels - clearPixels));
+            solidity[cell] = Math.min(solidity[cell], share);
+        });
     }
 
     const northWest = toLatLon(topLeft.x, topLeft.y, gridZoom);

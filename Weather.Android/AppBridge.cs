@@ -215,7 +215,8 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
     /// <summary>
     /// Reads a settings file the person picks, decrypted with the password they give. Every part is checked, and the
-    /// ZIP code looked up, before anything is written. A wrong password changes nothing. Keys stay as they are. The client's part comes back for it to write to localStorage.
+    /// ZIP code looked up, before anything is written. A wrong password changes nothing. The client's part comes back
+    /// for it to write to localStorage.
     /// </summary>
     public async Task<string> ImportSettings(string password)
     {
@@ -280,11 +281,9 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
             }
         }
 
-        // First-time setup can import a file in place of its steps, so the file needs a setup of its own. Keys need
-        // one to be saved with too, because extra Ambient Weather accounts are listed in the settings.
-        if (backup.Setup is null && store.Load() is null)
+        if (SettingsBackups.SetupProblem(backup, phoneIsSetUp: store.Load() is not null) is { } setupProblem)
         {
-            return new ImportResult(false, "That file has no location or stations. Finish setup on this phone, then import it from Settings.", null);
+            return new ImportResult(false, setupProblem, null);
         }
 
         // Everything has been checked, so from here it's written. The file's keys win, a key it doesn't have stays,

@@ -80,6 +80,16 @@ public static class SettingsBackups
     /// <summary>More Ambient Weather accounts than anyone has.</summary>
     public const int MaxAmbientAccounts = 20;
 
+    /// <summary>
+    /// Why a well-formed file can't be imported on this phone, or null. First-time setup can import a file in place of
+    /// its steps, so the file then needs a setup of its own. Keys need one to be saved with too, because extra Ambient
+    /// Weather accounts are listed in the settings.
+    /// </summary>
+    public static string? SetupProblem(SettingsBackup backup, bool phoneIsSetUp) =>
+        backup.Setup is null && !phoneIsSetUp
+            ? "That file has no location or stations. Finish setup on this phone, then import it from Settings."
+            : null;
+
     private const string Unreadable = "That settings file couldn't be read.";
 
     /// <summary>

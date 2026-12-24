@@ -61,17 +61,33 @@ test('zoomed out, a lone station still colours only its own region', () => {
     }
 });
 
-test('a mountain top does not colour the valleys around it, but a windy area does', () => {
+test('a mountain top is left clear and does not colour the valleys around it, but a windy area is shaded', () => {
     const valleys = [report(44, -71.3, 10), report(44.5, -71.3, 12), report(44.2, -70.8, 8)];
     const mountain = shadeWind([...valleys, report(44.27, -71.3, 74)], area, 7);
-    assert.ok(at(mountain, 44.27, -71.3).mph < 13);
+    assert.equal(at(mountain, 44.27, -71.3).solidity, 0);
+    for (const valley of valleys) {
+        const { mph, solidity } = at(mountain, valley.lat, valley.lon);
+        assert.ok(Math.abs(mph - valley.mph) < 2, `${valley.station} is shaded ${mph}`);
+        assert.ok(solidity > 0.9, `${valley.station} is ${solidity} solid`);
+    }
 
     const storm = shadeWind([report(44, -71.3, 60), report(44.5, -71.3, 65), report(44.27, -71.3, 74)], area, 7);
     assert.ok(at(storm, 44.27, -71.3).mph > 60);
+    assert.equal(at(storm, 44.27, -71.3).solidity, 1);
 
     const alone = shadeWind([report(44.27, -71.3, 74)], area, 7);
     assert.ok(Math.abs(at(alone, 44.27, -71.3).mph - 74) < 0.01);
     assert.equal(standsAbove(24, 5), false);
+});
+
+test('strong wind among calmer stations is never shaded as calm, at any zoom', () => {
+    const coast = [report(44.5, -68.5, 17), report(44, -69.5, 19), report(43.6, -70.2, 18)];
+    for (const zoom of [4, 5, 6, 7, 10]) {
+        for (const mph of [30, 42, 50, 74]) {
+            const { mph: shaded, solidity } = at(shadeWind([...coast, report(43.8, -68.8, mph)], area, zoom), 43.8, -68.8);
+            assert.ok(solidity === 0 || shaded > mph * 0.6, `${mph} mph is shaded ${shaded} at zoom ${zoom}`);
+        }
+    }
 });
 
 test('the grid covers the area and keeps its size on the ground when zoomed in past full detail', () => {

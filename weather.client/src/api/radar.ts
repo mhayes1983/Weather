@@ -173,7 +173,7 @@ export const mapModes: MapMode[] = [
         opacity: 1,
         // Most stations report hourly.
         refreshMs: 600_000,
-        note: 'Wind is measured at weather stations, not forecast, and fewer stations show when zoomed out. The colour between stations is this site\'s estimate from the ones nearby, and is left clear where none is near. A station much windier than those around it, such as a mountain top, colours only its own arrow. Each arrow points the way the wind is blowing, coloured by its sustained speed and labelled in mph, with any gust after G. A dot with no number is calm. Point at or tap a station for its name and time.',
+        note: 'Wind is measured at weather stations, not forecast, and fewer stations show when zoomed out. The colour between stations is this site\'s estimate from the ones nearby, and is left clear where none is near. A station much windier than those around it, such as a mountain top, colours only its own arrow, with the map left clear around it. Each arrow points the way the wind is blowing, coloured by its sustained speed and labelled in mph, with any gust after G. A dot with no number is calm. Point at or tap a station for its name and time.',
         legend: 'wind',
         latestLabel: 'Latest reports',
     },
