@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A newer push cancels the run already going for the same pull request or branch.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The ruleset can require this check by name, so renaming the job means updating the ruleset.
+  # The Android apps aren't in Weather.slnx, so they're only built by android-release.yml.
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # The same Node version as the Dockerfile, which builds the site that's deployed.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: weather.client/package-lock.json
+      - run: npm ci
+        working-directory: weather.client
+      - run: npm run lint
+        working-directory: weather.client
+      - run: npm test
+        working-directory: weather.client
+      - run: npm run build
+        working-directory: weather.client
+      - run: dotnet build Weather.slnx
+      - run: dotnet test Weather.Core.Tests/Weather.Core.Tests.csproj --no-build
