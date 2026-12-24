@@ -9,11 +9,13 @@ import { imageVersion, keepLayer, mapLayerKey, selectFrames } from '../api/radar
 import {
     describeWind, fetchWindReports, windBand, windBands, windLayerForZoom, windReportKey, type WindReport,
 } from '../api/windReports';
+import { shadeWind, windShadeColour, windShadeGradient, windShadeMaxMph } from '../api/windShade';
 import { displayTemperature, type Unit } from '../temperature';
 
 const frameMs = 700;
 const lastFrameMs = 1_500;
 const overlayOpacity = 0.45;
+const windShadeOpacity = 0.5;
 
 const areas: { label: string; bounds: L.LatLngBoundsLiteral }[] = [
     { label: 'Maine', bounds: [[42.9, -71.2], [47.5, -66.8]] },
@@ -98,6 +100,34 @@ function windMarker(report: WindReport, focusable: boolean) {
     }
 
     return marker;
+}
+
+// The colour between stations, as a canvas stretched over the area it covers, so it moves and zooms with the map. The
+// grid is even in the map's own projection, which is what lets a plain image line up. It lies above the map and
+// under the markers.
+function windShading(reports: WindReport[], area: L.LatLngBounds, zoom: number) {
+    const shade = shadeWind(reports, {
+        west: area.getWest(), south: area.getSouth(), east: area.getEast(), north: area.getNorth(),
+    }, zoom);
+    const canvas = document.createElement('canvas');
+    canvas.width = shade.width;
+    canvas.height = shade.height;
+
+    const context = canvas.getContext('2d');
+    if (context) {
+        const image = context.createImageData(shade.width, shade.height);
+        shade.solidity.forEach((solidity, cell) => {
+            if (solidity > 0) {
+                image.data.set([...windShadeColour(shade.mph[cell]), solidity * 255], cell * 4);
+            }
+        });
+        context.putImageData(image, 0, 0);
+    }
+
+    // Leaflet's SVG overlay places any element it's given. Unlike an image, a canvas draws at once, so a refresh
+    // doesn't flash.
+    const bounds: L.LatLngBoundsLiteral = [[shade.area.south, shade.area.west], [shade.area.north, shade.area.east]];
+    return L.svgOverlay(canvas as unknown as SVGElement, bounds, { opacity: windShadeOpacity });
 }
 
 type FailedTile = { key: string; tile: HTMLElement };
@@ -386,6 +416,7 @@ function RadarPage({ unit }: RadarPageProps) {
                 group.clearLayers();
                 markers.clear();
                 drawnFrom = loaded;
+                group.addLayer(windShading(loaded.reports, loaded.area, radarMap.getZoom()));
             }
 
             // Every station is reachable by keyboard only at full detail, where few are in view.
@@ -791,6 +822,10 @@ function WindLegend() {
     return (
         <figure className="wind-legend" aria-label="Wind colour key">
             <figcaption>Sustained wind, mph</figcaption>
+            <div className="wind-legend-bar" style={{ background: windShadeGradient() }} aria-hidden="true" />
+            <div className="temperature-legend-ticks" aria-hidden="true">
+                {[10, 20, 30, 40].map(mph => <span key={mph} style={{ left: `${mph / windShadeMaxMph * 100}%` }}>{mph}</span>)}
+            </div>
             <ul>
                 {windBands.map(band =>
                     <li key={band.from}>

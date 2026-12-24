@@ -122,7 +122,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li><strong>Radar</strong>: precipitation intensity. Snow can look weaker than it is.</li>
                 <li><strong>Precip type</strong>: whether radar precipitation is snow, rain mixed with hail, or one of five kinds of rain, estimated from radar and model temperatures. Point at or tap a colour in its scale to see what it means. Sleet and freezing rain have no colour of their own.</li>
                 <li><strong>Temperature</strong>: the National Weather Service forecast for the next few hours, not measured readings. It doesn't animate, and uses your °F or °C setting for its scale.</li>
-                <li><strong>Wind</strong>: the latest wind measured at weather stations, so it shows only where there's a station, and zooming in shows more of them. Each arrow points the way the wind is blowing and is coloured by its sustained speed, with the speed in mph beside it and any gust after G, such as 14 G22. A dot with no number is calm. Point at or tap a station for its name, direction and the time of its reading. Zoomed in to show every station, you can also reach them with the Tab key. Zoomed far out on a large screen there can be too many stations to load, and the page says so. It doesn't animate.</li>
+                <li><strong>Wind</strong>: the latest wind measured at weather stations, and zooming in shows more of them. The colour between stations is this site's estimate from the ones nearby, left clear where none is near. A station much windier than those around it, such as a mountain top, colours only its own arrow. Each arrow points the way the wind is blowing and is coloured by its sustained speed, with the speed in mph beside it and any gust after G, such as 14 G22. A dot with no number is calm. Point at or tap a station for its name, direction and the time of its reading. Zoomed in to show every station, you can also reach them with the Tab key. Zoomed far out on a large screen there can be too many stations to load, and the page says so. It doesn't animate.</li>
                 <li><strong>Clouds</strong>: infrared satellite images, which work day and night.</li>
                 <li><strong>Lightning &amp; warnings</strong>: lightning strikes in each 15 minutes, over current NWS warnings, watches and advisories.</li>
                 <li><strong>Snow depth</strong>: snow on the ground, from the National Operational Hydrologic Remote Sensing Center's daily analysis.</li>
@@ -133,7 +133,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 <li><strong>Smoke</strong>: NOAA's model forecast of wildfire smoke near the ground for this hour.</li>
             </ul>
             <p>
-                Radar, precip type, wind, clouds and lightning are measured or scanned. Temperature is a forecast for the next few
+                Radar, precip type, wind, clouds and lightning are measured or scanned, apart from the colour between wind stations. Temperature is a forecast for the next few
                 hours and snow depth an analysis, and everything under Outlooks is a forecast.
             </p>
             <p>
@@ -272,7 +272,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 the <strong>Backup</strong> section of Settings, <strong>Export settings</strong> saves your stations, names, layouts,
                 storm towns, settings and keys to a file in Downloads (Android 10 and later), encrypted with a password
                 you choose, and <strong>Import settings</strong> reads one back with that password, on this phone or
-                another. The password isn't kept anywhere, so a forgotten one can't be recovered. On Android 12 and later, the Auto theme uses your wallpaper's colours.
+                another. On a new phone, choose <strong>Import a settings file</strong> on the first step of setup to skip the rest. The file includes the Watch settings from this app, but not the colour, clock, arcs and boxes you choose on the watch itself, which stay on the watch. The password isn't kept anywhere, so a forgotten one can't be recovered. On Android 12 and later, the Auto theme uses your wallpaper's colours.
             </p>
             <p>
                 In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings

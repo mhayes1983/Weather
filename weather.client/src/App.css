@@ -139,7 +139,7 @@
 
 .settings-phone select,
 .settings-phone input[type="time"],
-.settings-phone input[type="password"] {
+.settings-password input[type="password"] {
     font: inherit;
     color: var(--text-strong);
     background: var(--surface);
@@ -193,6 +193,12 @@
 
 .setup-locate {
     margin-bottom: 4px;
+}
+
+.setup-import {
+    margin-bottom: 20px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
 }
 
 .setup-actions {
@@ -1586,6 +1592,12 @@ a.daily-row:focus-visible {
     max-width: 500px;
     margin: 12px 0;
     font-size: 0.8rem;
+}
+
+.wind-legend-bar {
+    height: 14px;
+    margin-top: 4px;
+    border-radius: 4px;
 }
 
 .wind-legend ul {
