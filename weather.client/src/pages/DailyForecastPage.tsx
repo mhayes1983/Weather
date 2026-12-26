@@ -53,12 +53,14 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
     const coldest = Math.min(...lows, ...highs);
     const warmest = Math.max(...lows, ...highs);
     const span = warmest - coldest || 1;
+    const undergroundDays = days.filter(day => day.weatherUnderground).length;
 
     function temperature(fahrenheit: number | null) {
         return fahrenheit === null ? '—' : `${displayTemperature(fahrenheit, unit)}°`;
     }
 
     function dayContent(day: ForecastDay) {
+        // Weather Underground's low is the following night's, so it can be above the high when it warms up overnight.
         const low = day.lowF ?? day.highF ?? coldest;
         const high = day.highF ?? day.lowF ?? coldest;
         const direction = compass(day.windDirectionDegrees);
@@ -79,8 +81,8 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
                 <span className="daily-low">{temperature(day.lowF)}</span>
                 <span className="daily-range" aria-hidden="true">
                     <span style={{
-                        left: `${(low - coldest) / span * 100}%`,
-                        width: `${(high - low) / span * 100}%`,
+                        left: `${(Math.min(low, high) - coldest) / span * 100}%`,
+                        width: `${Math.abs(high - low) / span * 100}%`,
                     }} />
                 </span>
                 <span className="daily-high">{temperature(day.highF)}</span>
@@ -116,7 +118,9 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
                     </ol>
                     <ForecastDiscussion station={station} />
                     <footer className="attribution">
-                        Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+                        {undergroundDays > 0 && <>First {undergroundDays} days by <a href="https://www.wunderground.com/">Weather Underground</a>. Later days, hours and sun times by </>}
+                        {undergroundDays === 0 && 'Weather data by '}
+                        <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
                     </footer>
                 </>}
         </main>

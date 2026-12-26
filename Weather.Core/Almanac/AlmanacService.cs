@@ -64,7 +64,8 @@ public sealed class AlmanacService(
                 Tides = tides?.Tides.GetValueOrDefault(day.Date),
             })
             .ToList();
-        return new AlmanacReport(station.Name, SourceStatus.Ok, null, climate.Station, climate.RecordsSince, today, days, tides?.Station.Name);
+        return new AlmanacReport(station.Name, SourceStatus.Ok, null, climate.Station, climate.RecordsSince, today, days, tides?.Station.Name,
+            forecast?.Days.Any(day => day.WeatherUnderground && days.Any(shown => shown.Date == day.Date)) ?? false);
     }
 
     // Tides only add detail, so a failure hides them and nothing else, and is retried like the other sources.
@@ -104,16 +105,16 @@ public sealed class AlmanacService(
 
     private sealed record FetchedTides(TideStation Station, IReadOnlyDictionary<DateOnly, IReadOnlyList<AlmanacTide>> Tides);
 
-    // Today and later show the forecast. A failed forecast leaves it blank rather than hiding the averages and records.
+    // Today and later show the forecast, midnight to midnight like the averages and records. A failed forecast leaves it blank rather than hiding the averages and records.
     private static AlmanacDay WithForecast(AlmanacDay day, DailyForecastReport? forecast)
     {
         var forecastDay = forecast?.Days.FirstOrDefault(forecastDay => forecastDay.Date == day.Date);
         return day with
         {
-            High = day.High with { Value = forecastDay?.HighF },
-            Low = day.Low with { Value = forecastDay?.LowF },
-            Precip = day.Precip with { Value = forecastDay?.PrecipIn },
-            Snow = day.Snow with { Value = forecastDay?.SnowIn },
+            High = day.High with { Value = forecastDay?.CalendarHighF },
+            Low = day.Low with { Value = forecastDay?.CalendarLowF },
+            Precip = day.Precip with { Value = forecastDay?.CalendarPrecipIn },
+            Snow = day.Snow with { Value = forecastDay?.CalendarSnowIn },
         };
     }
 

@@ -6,6 +6,10 @@ namespace Weather.Core.Sources;
 /// </summary>
 internal static class WeatherUndergroundForecast
 {
+    /// <summary><paramref name="place"/> is a postalKey or geocode parameter. The key is in the address, so never log it.</summary>
+    public static string Url(KeyedSourceOptions settings, string place) =>
+        $"https://api.weather.com/v3/wx/forecast/daily/{settings.ForecastDays}day?{place}&units=e&language=en-US&format=json&apiKey={Uri.EscapeDataString(settings.ApiKey!)}";
+
     public static Task<string> GetJsonAsync(
         IHttpClientFactory httpClientFactory,
         WeatherCache cache,
@@ -16,8 +20,7 @@ internal static class WeatherUndergroundForecast
             $"wu-daily:{zip}",
             async () =>
             {
-                var url = $"https://api.weather.com/v3/wx/forecast/daily/{settings.ForecastDays}day?postalKey={zip}:US&units=e&language=en-US&format=json&apiKey={Uri.EscapeDataString(settings.ApiKey!)}";
                 var client = httpClientFactory.CreateClient(WeatherHttp.ClientName);
-                return (await client.GetStringAsync(url, cancellationToken), TimeSpan.FromMinutes(settings.CacheMinutes));
+                return (await client.GetStringAsync(Url(settings, $"postalKey={zip}:US"), cancellationToken), TimeSpan.FromMinutes(settings.CacheMinutes));
             });
 }

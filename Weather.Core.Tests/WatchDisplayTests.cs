@@ -105,22 +105,67 @@ public class WatchDisplayTests
     [Fact]
     public void ReadingShowsForTwoHoursThenNeverLooksCurrent()
     {
-        Assert.Equal("41° Partly cloudy", WatchDisplay.Current(Reading, Hours, Now.AddHours(2)).Line);
+        Assert.Equal("41° Partly cloudy", WatchDisplay.Current(Reading, null, Hours, Now.AddHours(2)).Line);
 
-        var old = WatchDisplay.Current(Reading, Hours, Now.AddHours(2).AddMinutes(1));
+        var old = WatchDisplay.Current(Reading, null, Hours, Now.AddHours(2).AddMinutes(1));
 
         Assert.Equal((WatchDisplay.Missing, null, "No recent reading"), (old.Temperature, old.Icon, old.Line));
     }
 
     [Fact]
     public void ReadingWithoutASkyIsJustTheTemperature() =>
-        Assert.Equal("41°", WatchDisplay.Current(Reading with { Conditions = null, Icon = null }, Hours, Now).Line);
+        Assert.Equal("41°", WatchDisplay.Current(Reading with { Conditions = null, Icon = null }, null, Hours, Now).Line);
+
+    [Fact]
+    public void CurrentShowsTodaysHighAndLowInPlaceOfTheSky()
+    {
+        var forecast = Forecast(new DateTime(2026, 12, 24, 8, 0, 0), 30);
+        var current = WatchDisplay.Current(Reading, forecast, Hours, Now);
+
+        Assert.Equal("41°  H 40  L 20", current.Line);
+        Assert.Equal("41° Partly cloudy, H 40  L 20", current.Description);
+        Assert.Equal("5°  H 4  L -7", WatchDisplay.Current(Reading, forecast, Hours with { Celsius = true }, Now).Line);
+    }
+
+    [Fact]
+    public void HighAndLowMoveOnAtTheStationsMidnight()
+    {
+        var forecast = Forecast(new DateTime(2026, 12, 24, 8, 0, 0), 30);
+        string LineAt(DateTimeOffset time) => WatchDisplay.Current(Reading with { ReadAt = time }, forecast, Hours, time).Line;
+
+        // 04:30 UTC on the 25th is still the 24th at the station, and 05:30 is the 25th.
+        Assert.Equal("41°  H 40  L 20", LineAt(new DateTimeOffset(2026, 12, 25, 4, 30, 0, TimeSpan.Zero)));
+        Assert.Equal("41°  H 41  L 21", LineAt(new DateTimeOffset(2026, 12, 25, 5, 30, 0, TimeSpan.Zero)));
+
+        // The phone has been away for longer than the forecast covers.
+        Assert.Equal("41° Partly cloudy", LineAt(Now.AddDays(10)));
+    }
+
+    [Theory]
+    [InlineData(null, 21, "41°  H --  L 21")]
+    [InlineData(45, null, "41°  H 45  L --")]
+    [InlineData(null, null, "41° Partly cloudy")]
+    public void MissingHighOrLowShowsTheOther(int? high, int? low, string expected)
+    {
+        var forecast = WatchDisplay.Forecast([], [Day(new DateOnly(2026, 12, 24), high, low)], Zone, Now);
+
+        Assert.Equal(expected, WatchDisplay.Current(Reading, forecast, Hours, Now).Line);
+    }
+
+    [Fact]
+    public void HighAndLowNeverReplaceTheReasonThereIsNoReading()
+    {
+        var forecast = Forecast(new DateTime(2026, 12, 24, 8, 0, 0), 30);
+
+        Assert.Equal("Waiting for phone", WatchDisplay.Current(null, forecast, Hours, Now).Line);
+        Assert.Equal("No recent reading", WatchDisplay.Current(Reading, forecast, Hours, Now.AddHours(3)).Description);
+    }
 
     [Fact]
     public void SaysWhenThePhoneHasSentNothing()
     {
-        Assert.Equal("Turn on in phone app", WatchDisplay.Current(Reading, null, Now).Line);
-        Assert.Equal("Waiting for phone", WatchDisplay.Current(null, Hours, Now).Line);
+        Assert.Equal("Turn on in phone app", WatchDisplay.Current(Reading, null, null, Now).Line);
+        Assert.Equal("Waiting for phone", WatchDisplay.Current(null, null, Hours, Now).Line);
     }
 
     [Theory]

@@ -105,6 +105,9 @@ function ForecastDayPage({ date, station, stationNames, unit, onNavigate }: Fore
 
     const day = detail?.day;
     const moon = detail?.moon;
+    const nwsDescribes = (detail?.dayDescription && !detail.dayFromWeatherUnderground)
+        || (detail?.nightDescription && !detail.nightFromWeatherUnderground);
+    const undergroundDescribes = detail?.dayFromWeatherUnderground || detail?.nightFromWeatherUnderground;
     const daySummary = day ? precipSummary(day.precipChancePercent, day.precipIn, day.snowIn) : null;
     const hasSnow = detail?.hours.some(hour => snowAmount(hour.snowIn) !== null) ?? false;
     const sunRows = presentRows([
@@ -219,8 +222,13 @@ function ForecastDayPage({ date, station, stationNames, unit, onNavigate }: Fore
                     </div>
 
                     <footer className="attribution">
-                        Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
-                        {' '}Descriptions from the <a href="https://www.weather.gov/">National Weather Service</a>.
+                        {detail.day.weatherUnderground
+                            ? <>Day's forecast by <a href="https://www.wunderground.com/">Weather Underground</a>. Hours and sun times by </>
+                            : 'Weather data by '}
+                        <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+                        {detail.day.weatherUnderground && ', so they can differ a little from the day'}.
+                        {undergroundDescribes && <> {nwsDescribes ? 'Some descriptions' : 'Descriptions'} from Weather Underground.</>}
+                        {nwsDescribes && <> {undergroundDescribes ? 'Others' : 'Descriptions'} from the <a href="https://www.weather.gov/">National Weather Service</a>.</>}
                         {' '}Moon data from the <a href="https://aa.usno.navy.mil/">U.S. Naval Observatory</a>.
                     </footer>
                 </>}

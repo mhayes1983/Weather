@@ -1,7 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace Weather.Core.Models;
 
 public sealed record GeoPoint(double Latitude, double Longitude);
 
+/// <summary><c>WeatherUnderground</c> is true when it supplied the high and low, so the page can credit it.</summary>
 public sealed record ForecastDay(
     DateOnly Date,
     string Conditions,
@@ -16,7 +19,29 @@ public sealed record ForecastDay(
     double? UvIndex,
     string? Sunrise,
     string? Sunset,
-    bool HasHourly);
+    bool HasHourly,
+    bool WeatherUnderground = false)
+{
+    /// <summary>
+    /// Midnight to midnight, for the almanac, whose normals and records are measured that way. Open-Meteo's values
+    /// already are. Weather Underground's high and low are the daytime's and the following night's, and its amounts
+    /// run 7am to 7am with no calendar version, so those stay Open-Meteo's here. Not in the API.
+    /// </summary>
+    [JsonIgnore]
+    public int? CalendarHighF { get; init; } = HighF;
+
+    /// <inheritdoc cref="CalendarHighF"/>
+    [JsonIgnore]
+    public int? CalendarLowF { get; init; } = LowF;
+
+    /// <inheritdoc cref="CalendarHighF"/>
+    [JsonIgnore]
+    public double? CalendarPrecipIn { get; init; } = PrecipIn;
+
+    /// <inheritdoc cref="CalendarHighF"/>
+    [JsonIgnore]
+    public double? CalendarSnowIn { get; init; } = SnowIn;
+}
 
 public sealed record ForecastHour(
     string Time,
@@ -56,6 +81,7 @@ public sealed record DailyForecastReport(
     DateOnly? Today,
     IReadOnlyList<ForecastDay> Days);
 
+/// <summary>Descriptions come from Weather Underground where the flags say so, and otherwise from NWS.</summary>
 public sealed record ForecastDayDetail(
     string StationName,
     ForecastDay Day,
@@ -66,4 +92,6 @@ public sealed record ForecastDayDetail(
     MoonInfo? Moon,
     IReadOnlyList<ForecastHour> Hours,
     DateOnly? PreviousDate,
-    DateOnly? NextDate);
+    DateOnly? NextDate,
+    bool DayFromWeatherUnderground = false,
+    bool NightFromWeatherUnderground = false);

@@ -217,7 +217,7 @@ function StationAlmanac({ station, unit, layout }: StationAlmanacProps) {
 
             {report.climateStation &&
                 <p className="almanac-source">
-                    Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Averages, records{report.recordsSince !== null && ` since ${report.recordsSince}`} and past actuals from the {climateStationName(report.climateStation)} climate station, via ACIS.
+                    Forecast by {report.weatherUnderground && <><a href="https://www.wunderground.com/">Weather Underground</a> and </>}<a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Averages, records{report.recordsSince !== null && ` since ${report.recordsSince}`} and past actuals from the {climateStationName(report.climateStation)} climate station, via ACIS.
                     {days.some(other => other.sky?.moon) && <> Moon data from the <a href="https://aa.usno.navy.mil/">U.S. Naval Observatory</a>.</>}
                     {report.tideStation && days.some(other => other.tides) && <> Tide predictions for {report.tideStation} from <a href="https://tidesandcurrents.noaa.gov/">NOAA Tides and Currents</a>, in feet above mean lower low water.</>}
                 </p>}
