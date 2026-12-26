@@ -41,6 +41,10 @@ public abstract class WeatherSource : ComplicationDataSourceService
     protected MonochromaticImage Image(string? icon) =>
         new MonochromaticImage.Builder(Icon.CreateWithResource(this, SkyIcons.For(icon))!).Build();
 
+    /// <summary>The sky in its own colours, for our face, which draws it untinted. Other faces may prefer the one above.</summary>
+    protected SmallImage ColorImage(string? icon) =>
+        new SmallImage.Builder(Icon.CreateWithResource(this, SkyIcons.ColorFor(icon))!, SmallImageType.Icon!).Build();
+
     protected PendingIntent Open() =>
         PendingIntent.GetActivity(this, 0, new Intent(this, typeof(StatusActivity)), PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
 
@@ -74,18 +78,19 @@ public abstract class WeatherSource : ComplicationDataSourceService
 public sealed class CurrentSource : WeatherSource
 {
     protected override ComplicationData? Build(ComplicationType type, WatchStore store, DateTimeOffset now) =>
-        Data(type, WatchDisplay.Current(store.Now, store.Settings, now));
+        Data(type, WatchDisplay.Current(store.Now, store.Forecast, store.Settings, now));
 
-    protected override ComplicationData? Sample(ComplicationType type) => Data(type, new WatchCurrent("41°", "partly-cloudy", "Partly cloudy"));
+    protected override ComplicationData? Sample(ComplicationType type) => Data(type, new WatchCurrent("41°", "partly-cloudy", "Partly cloudy", "H 45  L 28"));
 
     private ComplicationData? Data(ComplicationType type, WatchCurrent current) =>
         type == ComplicationType.LongText
-            ? new LongTextComplicationData.Builder(Text(current.Line), Text(current.Line))
+            ? new LongTextComplicationData.Builder(Text(current.Line), Text(current.Description))
                 .SetMonochromaticImage(Image(current.Icon))
+                .SetSmallImage(ColorImage(current.Icon))
                 .SetTapAction(Open())
                 .Build()
         : type == ComplicationType.ShortText
-            ? new ShortTextComplicationData.Builder(Text(current.Temperature), Text(current.Line))
+            ? new ShortTextComplicationData.Builder(Text(current.Temperature), Text(current.Description))
                 .SetMonochromaticImage(Image(current.Icon))
                 .SetTapAction(Open())
                 .Build()
