@@ -51,7 +51,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 Below the charts, the almanac compares the high, low, precipitation and snow with the average and record
                 for the date. It opens on today, and its tabs switch to yesterday, which shows what was measured, or
-                tomorrow, which shows the forecast like today. The line under the table says how far that day's high
+                tomorrow, which shows the forecast like today. Its high and low run midnight to midnight, like the averages
+                and records, so they can differ from the Daily Forecast's. The line under the table says how far that day's high
                 and low are above or below average. The average, record and actual come from the nearest
                 official National Weather Service climate site (an airport station with at least 50 years of records)
                 within 40 miles, or else the nearest climate station that still reports and has at least 30 years of
@@ -96,7 +97,11 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 The <RouteLink route="/daily" onNavigate={onNavigate}>Daily Forecast</RouteLink> page shows 16 days for the
                 selected station. Select a day to see its hourly forecast, sun and moon times, and a written description where
-                one is available. Written descriptions cover about the first 7 days. Today's sky and icon describe the hours
+                one is available. With a Weather Underground key, the first 6 days and their descriptions come from Weather
+                Underground, whose high is the daytime's and low is the night's after it, as on its own site. Later days run
+                midnight to midnight. Later days, every hourly table and sun times come from Open-Meteo, so a day's high or low can
+                differ a little from its hours. Without a key, or when Weather Underground can't be reached, Open-Meteo
+                supplies every day. The National Weather Service writes any other descriptions, up to about 7 days. Late in the day, today's sky and icon describe the hours
                 still to come, so a sunny afternoon after a cloudy morning shows as sunny, and after sunset they describe the night.
             </p>
             <p>
@@ -263,7 +268,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 For a Wear OS 5 or later watch there's a Personal Weather watch face, which needs the watch app installed too.
                 Turn on <strong>Send weather to watch</strong> in Settings, and choose whether its four columns show the
-                next hours or the next days. It shows your default station, and its colour, clock, arcs and three of its boxes
+                next hours or the next days. Above them are the sky, the temperature, and today's high (H) and low (L). It shows your default station, and its colour, clock, arcs and three of its boxes
                 can be changed on the watch. The hours keep moving while your phone is out of range, but a reading more
                 than 2 hours old isn't shown. Tap the weather on the watch to see when it was read or to refresh it.
             </p>

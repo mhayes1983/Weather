@@ -117,11 +117,13 @@ To update, redeploy the app, which pulls the latest image. The site serves plain
 
 Shows 16 days for the station selected on the Station page, with its hourly forecast one click away. Your home station uses `DefaultLocation` unless it has a ZIP code of its own, other Ambient Weather stations use their ZIP code, and Weather Underground stations use the coordinates Weather Underground reports for them.
 
-The forecast and sun times come from [Open-Meteo](https://open-meteo.com/), written descriptions and the forecasters' Area Forecast Discussion from the [National Weather Service](https://www.weather.gov/documentation/services-web-api) for about 7 days, and moon data from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api). None of them need a key.
+With a Weather Underground key, the first 6 days (sky, high, low, precipitation, wind and UV) and their written descriptions come from Weather Underground, for the station's coordinates. As on its own site, the high is the daytime's and the low is the night's after it, while later days run midnight to midnight. Its personal keys have no hourly forecast and no later days, so those and the sun times come from [Open-Meteo](https://open-meteo.com/), and a day's high or low can differ a little from its hours. Without a key, or when Weather Underground fails, Open-Meteo supplies every day. A station looked up as Open-Meteo for a ZIP code always uses Open-Meteo.
+
+Other written descriptions and the forecasters' Area Forecast Discussion come from the [National Weather Service](https://www.weather.gov/documentation/services-web-api) for about 7 days, and moon data from the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/api). None of these need a key.
 
 ## Almanac
 
-Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow) with the normal and record from the nearest official NWS climate site (an airport station with at least 50 years of records) within 40 miles, or else the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
+Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow, always midnight to midnight, so they can differ from the Daily Forecast's) with the normal and record from the nearest official NWS climate site (an airport station with at least 50 years of records) within 40 miles, or else the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
 
 It also shows sunrise and sunset, hours of daylight, the change from the day before, and the total change since the last solstice (around June 21 or December 21). Sun times come from Open-Meteo, so they match the Daily Forecast, and the solstice total uses Open-Meteo's archive. Moon times and phase come from the U.S. Naval Observatory, and if it can't be reached only the moon is left out.
 
@@ -302,7 +304,7 @@ To release a version, raise `ApplicationDisplayVersion` and `ApplicationVersion`
 
 ### Watch face
 
-The Personal Weather watch face is for Wear OS 5 and later, and laid out for a round watch such as the Pixel Watch. It shows the date and time, the default station's temperature and sky, four forecast columns, unread notifications, three boxes, and arcs for steps and the watch's battery. Its editor on the watch has eight colours, bold, regular or light digits, seconds, each arc on or off, and what the three boxes show (sunrise and sunset, the next event and heart rate at first).
+The Personal Weather watch face is for Wear OS 5 and later, and laid out for a round watch such as the Pixel Watch. It shows the date and time, the default station's sky, temperature, and today's high and low, four forecast columns, unread notifications, three boxes, and arcs for steps and the watch's battery. Its editor on the watch has eight colours, bold, regular or light digits, seconds, each arc on or off, and what the three boxes show (sunrise and sunset, the next event and heart rate at first).
 
 Two apps go on the watch. Watch Face Format faces can't hold code, so the face (`Weather.WatchFace`) gets its weather from the watch app (`Weather.Watch`), and that gets it from the phone app. The phone does all the fetching, so no keys, ZIP code or coordinates go to the watch.
 
@@ -330,11 +332,11 @@ The `zip` value is optional and defaults to Topsham. All temperatures are in °F
 
 `GET /api/daily-forecast?station=KMESCARB113`
 
-Returns the station's 16-day forecast. The `station` value is optional and defaults to your home station. It returns 404 for a badly formed station ID.
+Returns the station's 16-day forecast. `weatherUnderground` is true on each day whose high and low come from Weather Underground. The `station` value is optional and defaults to your home station. It returns 404 for a badly formed station ID.
 
 `GET /api/daily-forecast/2026-11-02?station=KMESCARB113`
 
-Returns one day's hourly forecast, description, sun and moon data, and the previous and next days that can be opened. It returns 404 when that day isn't in the forecast or has no hourly data, and 503 when the forecast can't be loaded. Times are the station's local time.
+Returns one day's hourly forecast, description, sun and moon data, and the previous and next days that can be opened. `dayFromWeatherUnderground` and `nightFromWeatherUnderground` say whether each description is Weather Underground's rather than the National Weather Service's. It returns 404 when that day isn't in the forecast or has no hourly data, and 503 when the forecast can't be loaded. Times are the station's local time.
 
 `GET /api/alerts?station=KMESCARB113`
 
