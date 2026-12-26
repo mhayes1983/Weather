@@ -48,8 +48,10 @@ public sealed class DailyForecastService(
             return new DailyForecastReport(station.Name, SourceStatus.NeedsKey, "Needs key", null, []);
         }
 
-        var (forecast, location, message) = await GetOutlookAsync(station);
-        var undergroundDays = await GetUndergroundAsync(station, location);
+        // Started together, so a slow Weather Underground doesn't add its wait to Open-Meteo's.
+        var undergroundTask = GetUndergroundAsync(station);
+        var (forecast, _, message) = await GetOutlookAsync(station);
+        var undergroundDays = await undergroundTask;
         return new DailyForecastReport(
             station.Name,
             message is null ? SourceStatus.Ok : SourceStatus.Error,
@@ -69,12 +71,13 @@ public sealed class DailyForecastService(
             return null;
         }
 
-        var (forecast, location, message) = await GetOutlookAsync(station);
+        var undergroundTask = GetUndergroundAsync(station);
+        var (forecast, _, message) = await GetOutlookAsync(station);
         return forecast is null || message is not null
             ? null
             : WatchDisplay.Forecast(
                 forecast.Hours.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value),
-                RemainingDays(forecast, await GetUndergroundAsync(station, location)),
+                RemainingDays(forecast, await undergroundTask),
                 TimeZoneInfo.FindSystemTimeZoneById(forecast.TimeZoneId),
                 timeProvider.GetUtcNow());
     }
@@ -93,13 +96,14 @@ public sealed class DailyForecastService(
             throw new ForecastUnavailableException("Add your Weather Underground key to see this station's forecast.");
         }
 
+        var undergroundTask = GetUndergroundAsync(station);
         var (forecast, location, message) = await GetOutlookAsync(station);
         if (forecast is null)
         {
             throw new ForecastUnavailableException(message ?? "The forecast could not be loaded.");
         }
 
-        var undergroundDays = await GetUndergroundAsync(station, location);
+        var undergroundDays = await undergroundTask;
         var days = RemainingDays(forecast, undergroundDays);
         var day = days.FirstOrDefault(day => day.Date == date);
         if (day is not { HasHourly: true })
@@ -381,16 +385,16 @@ public sealed class DailyForecastService(
                 }
             });
 
-    // Null leaves every day on Open-Meteo: without a key or a location, after a failure, and for a station looked up
+    // Null leaves every day on Open-Meteo: without a key, after a failure, and for a station looked up
     // as Open-Meteo for a ZIP, because those aren't rate limited and so must never spend the shared quota.
-    private Task<IReadOnlyDictionary<DateOnly, UndergroundDay>?> GetUndergroundAsync(IWeatherStation station, GeoPoint? location) =>
-        location is null || !underground.HasKey || station.Id.StartsWith(OpenMeteoStation.IdPrefix, StringComparison.OrdinalIgnoreCase)
+    private Task<IReadOnlyDictionary<DateOnly, UndergroundDay>?> GetUndergroundAsync(IWeatherStation station) =>
+        !underground.HasKey || station.Id.StartsWith(OpenMeteoStation.IdPrefix, StringComparison.OrdinalIgnoreCase)
             ? Task.FromResult<IReadOnlyDictionary<DateOnly, UndergroundDay>?>(null)
             : GetOptionalAsync(
                 "Weather Underground forecast",
-                string.Create(CultureInfo.InvariantCulture, $"wu-outlook:{location.Latitude},{location.Longitude}"),
+                $"wu-outlook:{station.Id}",
                 underground.CacheDuration,
-                token => underground.GetAsync(location, token));
+                async token => await underground.GetAsync(await locator.GetAsync(station, token), token));
 
     private Task<IReadOnlyDictionary<DateOnly, DayDescription>?> GetDescriptionsAsync(GeoPoint location) =>
         GetOptionalAsync(

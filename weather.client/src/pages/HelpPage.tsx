@@ -51,7 +51,7 @@ function HelpPage({ onNavigate }: HelpPageProps) {
             <p>
                 Below the charts, the almanac compares the high, low, precipitation and snow with the average and record
                 for the date. It opens on today, and its tabs switch to yesterday, which shows what was measured, or
-                tomorrow, which shows the forecast like today. Its high and low run midnight to midnight, like the averages
+                tomorrow, which shows the forecast like today. Its values run midnight to midnight, like the averages
                 and records, so they can differ from the Daily Forecast's. The line under the table says how far that day's high
                 and low are above or below average. The average, record and actual come from the nearest
                 official National Weather Service climate site (an airport station with at least 50 years of records)

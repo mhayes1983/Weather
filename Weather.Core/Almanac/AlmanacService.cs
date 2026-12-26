@@ -113,8 +113,8 @@ public sealed class AlmanacService(
         {
             High = day.High with { Value = forecastDay?.CalendarHighF },
             Low = day.Low with { Value = forecastDay?.CalendarLowF },
-            Precip = day.Precip with { Value = forecastDay?.PrecipIn },
-            Snow = day.Snow with { Value = forecastDay?.SnowIn },
+            Precip = day.Precip with { Value = forecastDay?.CalendarPrecipIn },
+            Snow = day.Snow with { Value = forecastDay?.CalendarSnowIn },
         };
     }
 

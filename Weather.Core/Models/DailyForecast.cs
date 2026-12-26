@@ -23,8 +23,9 @@ public sealed record ForecastDay(
     bool WeatherUnderground = false)
 {
     /// <summary>
-    /// Midnight to midnight, for the almanac, whose normals and records are measured that way. Open-Meteo's high
-    /// and low already are, while Weather Underground's are the daytime's and the following night's. Not in the API.
+    /// Midnight to midnight, for the almanac, whose normals and records are measured that way. Open-Meteo's values
+    /// already are. Weather Underground's high and low are the daytime's and the following night's, and its amounts
+    /// run 7am to 7am with no calendar version, so those stay Open-Meteo's here. Not in the API.
     /// </summary>
     [JsonIgnore]
     public int? CalendarHighF { get; init; } = HighF;
@@ -32,6 +33,14 @@ public sealed record ForecastDay(
     /// <inheritdoc cref="CalendarHighF"/>
     [JsonIgnore]
     public int? CalendarLowF { get; init; } = LowF;
+
+    /// <inheritdoc cref="CalendarHighF"/>
+    [JsonIgnore]
+    public double? CalendarPrecipIn { get; init; } = PrecipIn;
+
+    /// <inheritdoc cref="CalendarHighF"/>
+    [JsonIgnore]
+    public double? CalendarSnowIn { get; init; } = SnowIn;
 }
 
 public sealed record ForecastHour(

@@ -60,6 +60,7 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
     }
 
     function dayContent(day: ForecastDay) {
+        // Weather Underground's low is the following night's, so it can be above the high when it warms up overnight.
         const low = day.lowF ?? day.highF ?? coldest;
         const high = day.highF ?? day.lowF ?? coldest;
         const direction = compass(day.windDirectionDegrees);
@@ -80,8 +81,8 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
                 <span className="daily-low">{temperature(day.lowF)}</span>
                 <span className="daily-range" aria-hidden="true">
                     <span style={{
-                        left: `${(low - coldest) / span * 100}%`,
-                        width: `${(high - low) / span * 100}%`,
+                        left: `${(Math.min(low, high) - coldest) / span * 100}%`,
+                        width: `${Math.abs(high - low) / span * 100}%`,
                     }} />
                 </span>
                 <span className="daily-high">{temperature(day.highF)}</span>

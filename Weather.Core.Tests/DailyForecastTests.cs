@@ -452,7 +452,7 @@ public class DailyForecastTests
 
         await Service(http).GetAsync();
 
-        Assert.Contains("latitude=43.9281", http.Requests[0].RequestUri!.Query);
+        Assert.Contains(http.Requests, request => request.RequestUri!.Query.Contains("latitude=43.9281"));
         Assert.DoesNotContain(http.Requests, request => request.RequestUri!.AbsolutePath.StartsWith("/v2/pws/"));
     }
 

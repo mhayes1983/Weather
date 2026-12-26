@@ -446,14 +446,14 @@ public class AlmanacTests
     }
 
     [Fact]
-    public async Task WeatherUndergroundsHighAndLowAreMidnightToMidnightHere()
+    public async Task WeatherUndergroundsDayIsMidnightToMidnightHere()
     {
         const string underground = """
             {
                 "validTimeLocal": ["2026-10-30T07:00:00-0400"],
                 "temperatureMax": [60], "temperatureMin": [40],
                 "calendarDayTemperatureMax": [63], "calendarDayTemperatureMin": [45],
-                "daypart": [{ "temperature": [60, 40] }]
+                "daypart": [{ "temperature": [60, 40], "qpf": [0.1, 0.2], "qpfSnow": [1, 2] }]
             }
             """;
         var (services, _) = Services(new Stubs(Underground: underground));
@@ -465,6 +465,10 @@ public class AlmanacTests
         Assert.True(report.WeatherUnderground);
         Assert.Equal((63d, 45d), (report.Days[1].High.Value, report.Days[1].Low.Value));
         Assert.Equal((60, 40), (daily.Days[0].HighF, daily.Days[0].LowF));
+
+        // Its amounts run 7am to 7am, so the almanac's are Open-Meteo's calendar totals.
+        Assert.Equal((0.94, 0d), (report.Days[1].Precip.Value, report.Days[1].Snow.Value));
+        Assert.Equal((0.3, 3d), (daily.Days[0].PrecipIn, daily.Days[0].SnowIn));
     }
 
     [Theory]

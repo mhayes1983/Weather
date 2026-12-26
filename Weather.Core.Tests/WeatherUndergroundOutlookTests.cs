@@ -105,7 +105,7 @@ public class WeatherUndergroundOutlookTests
     });
 
     // Noon in New York unless given.
-    private static DailyForecastService Service(StubHttp http, string? key = "secret-wu", DateTimeOffset? now = null)
+    private static DailyForecastService Service(IHttpClientFactory http, string? key = "secret-wu", DateTimeOffset? now = null)
     {
         var options = TestData.Options(options => options.WeatherUnderground.ApiKey = key);
         var time = new FixedTime(now ?? TestData.Now);
@@ -170,6 +170,35 @@ public class WeatherUndergroundOutlookTests
 
         var detail = (await service.GetDayAsync(Today))!;
         Assert.Equal(("NWS today.", false), (detail.DayDescription, detail.DayFromWeatherUnderground));
+    }
+
+    [Fact]
+    public async Task ItIsAskedAtTheSameTimeAsOpenMeteo()
+    {
+        var report = (await Service(new OpenMeteoWaitsForUnderground()).GetAsync().WaitAsync(TimeSpan.FromSeconds(10)))!;
+
+        Assert.Equal(SourceStatus.Ok, report.Status);
+        Assert.True(report.Days[0].WeatherUnderground);
+    }
+
+    /// <summary>Open-Meteo answers only once Weather Underground has been asked, so asking in turn would never finish.</summary>
+    private sealed class OpenMeteoWaitsForUnderground : HttpMessageHandler, IHttpClientFactory
+    {
+        private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (IsUnderground(request))
+            {
+                asked.TrySetResult();
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Underground) };
+            }
+
+            await asked.Task.WaitAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(OpenMeteo) };
+        }
     }
 
     [Fact]
