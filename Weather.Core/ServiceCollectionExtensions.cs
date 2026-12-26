@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<NwsAlerts>();
         services.AddSingleton<AlertService>();
         services.AddSingleton<OpenMeteoOutlook>();
+        services.AddSingleton<WeatherUndergroundOutlook>();
         services.AddSingleton<NwsDescriptions>();
         services.AddSingleton<NwsDiscussion>();
         services.AddSingleton<UsnoMoon>();

@@ -53,6 +53,7 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
     const coldest = Math.min(...lows, ...highs);
     const warmest = Math.max(...lows, ...highs);
     const span = warmest - coldest || 1;
+    const undergroundDays = days.filter(day => day.weatherUnderground).length;
 
     function temperature(fahrenheit: number | null) {
         return fahrenheit === null ? '—' : `${displayTemperature(fahrenheit, unit)}°`;
@@ -116,7 +117,9 @@ function DailyForecastPage({ station, stationControls, unit, onNavigate }: Daily
                     </ol>
                     <ForecastDiscussion station={station} />
                     <footer className="attribution">
-                        Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+                        {undergroundDays > 0 && <>First {undergroundDays} days by <a href="https://www.wunderground.com/">Weather Underground</a>. Later days, hours and sun times by </>}
+                        {undergroundDays === 0 && 'Weather data by '}
+                        <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
                     </footer>
                 </>}
         </main>

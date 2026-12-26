@@ -11,6 +11,7 @@ public sealed class DailyForecastService(
     StationDirectory directory,
     StationLocator locator,
     OpenMeteoOutlook outlook,
+    WeatherUndergroundOutlook underground,
     NwsDescriptions descriptions,
     NwsDiscussion discussion,
     UsnoMoon moon,
@@ -47,13 +48,14 @@ public sealed class DailyForecastService(
             return new DailyForecastReport(station.Name, SourceStatus.NeedsKey, "Needs key", null, []);
         }
 
-        var (forecast, _, message) = await GetOutlookAsync(station);
+        var (forecast, location, message) = await GetOutlookAsync(station);
+        var undergroundDays = await GetUndergroundAsync(station, location);
         return new DailyForecastReport(
             station.Name,
             message is null ? SourceStatus.Ok : SourceStatus.Error,
             message,
             forecast is null ? null : Today(forecast),
-            forecast is null ? [] : RemainingDays(forecast));
+            forecast is null ? [] : RemainingDays(forecast, undergroundDays));
     }
 
     /// <summary>
@@ -67,12 +69,12 @@ public sealed class DailyForecastService(
             return null;
         }
 
-        var (forecast, _, message) = await GetOutlookAsync(station);
+        var (forecast, location, message) = await GetOutlookAsync(station);
         return forecast is null || message is not null
             ? null
             : WatchDisplay.Forecast(
                 forecast.Hours.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value),
-                RemainingDays(forecast),
+                RemainingDays(forecast, await GetUndergroundAsync(station, location)),
                 TimeZoneInfo.FindSystemTimeZoneById(forecast.TimeZoneId),
                 timeProvider.GetUtcNow());
     }
@@ -97,14 +99,21 @@ public sealed class DailyForecastService(
             throw new ForecastUnavailableException(message ?? "The forecast could not be loaded.");
         }
 
-        var days = RemainingDays(forecast);
+        var undergroundDays = await GetUndergroundAsync(station, location);
+        var days = RemainingDays(forecast, undergroundDays);
         var day = days.FirstOrDefault(day => day.Date == date);
         if (day is not { HasHourly: true })
         {
             return null;
         }
 
-        var descriptionsTask = GetDescriptionsAsync(location!);
+        // Weather Underground's narratives come with their own amounts. NWS fills in for a missing one, and for later days.
+        var undergroundDay = undergroundDays?.GetValueOrDefault(date);
+        var dayPart = undergroundDay?.Day is { Narrative: not null } daytime && !IsOver(day, forecast) ? daytime : null;
+        var nightPart = undergroundDay?.Night is { Narrative: not null } night ? night : null;
+        var descriptionsTask = dayPart is not null && nightPart is not null
+            ? Task.FromResult<IReadOnlyDictionary<DateOnly, DayDescription>?>(null)
+            : GetDescriptionsAsync(location!);
         var moonTask = GetUsnoAsync(location!, date, forecast.TimeZoneId);
         await Task.WhenAll(descriptionsTask, moonTask);
 
@@ -118,14 +127,18 @@ public sealed class DailyForecastService(
         return new ForecastDayDetail(
             station.Name,
             day,
-            description?.Day,
-            description?.Night,
-            description?.Day is null ? null : Precipitation(upcoming, morning, evening),
-            description?.Night is null ? null : Precipitation(upcoming, evening, PeriodStart(nextDate, DayStartHour)),
+            dayPart?.Narrative ?? description?.Day,
+            nightPart?.Narrative ?? description?.Night,
+            dayPart is not null ? Precipitation(dayPart)
+                : description?.Day is null ? null : Precipitation(upcoming, morning, evening),
+            nightPart is not null ? Precipitation(nightPart)
+                : description?.Night is null ? null : Precipitation(upcoming, evening, PeriodStart(nextDate, DayStartHour)),
             moonTask.Result?.Moon,
             hours,
             openable.LastOrDefault(other => other.Date < date)?.Date,
-            openable.FirstOrDefault(other => other.Date > date)?.Date);
+            openable.FirstOrDefault(other => other.Date > date)?.Date,
+            dayPart is not null,
+            nightPart is not null);
     }
 
     /// <summary>
@@ -266,9 +279,14 @@ public sealed class DailyForecastService(
 
     private DateOnly Today(Outlook forecast) => DateOnly.FromDateTime(LocalNow(forecast).DateTime);
 
+    // After sunset a cached Weather Underground day part is out of date, even before it drops it.
+    private bool IsOver(ForecastDay day, Outlook forecast) =>
+        LocalDateTime(day.Sunset) is { } sunset && LocalNow(forecast).DateTime >= sunset;
+
     // Cached forecasts can outlive midnight, so days that have passed are dropped here. Today's sky is worked out
-    // here too, from the hours still to come, so a sunny afternoon doesn't label a cloudy evening.
-    private List<ForecastDay> RemainingDays(Outlook forecast)
+    // here too, from the hours still to come, so a sunny afternoon doesn't label a cloudy evening. Then Weather
+    // Underground's values replace Open-Meteo's for the dates it has, including today's sky until its day part ends.
+    private List<ForecastDay> RemainingDays(Outlook forecast, IReadOnlyDictionary<DateOnly, UndergroundDay>? undergroundDays)
     {
         var today = Today(forecast);
         var currentHour = LocalNow(forecast).ToString("yyyy-MM-ddTHH", CultureInfo.InvariantCulture);
@@ -287,6 +305,11 @@ public sealed class DailyForecastService(
                 return OpenMeteoOutlook.RemainingSky(remaining) is { } sky
                     ? day with { Conditions = sky.Conditions, Icon = sky.Icon }
                     : day;
+            })
+            .Select(day =>
+            {
+                var undergroundDay = undergroundDays?.GetValueOrDefault(day.Date);
+                return WeatherUndergroundOutlook.Merge(day, IsOver(day, forecast) && undergroundDay is not null ? undergroundDay with { Day = null } : undergroundDay);
             })
             .ToList();
     }
@@ -322,6 +345,8 @@ public sealed class DailyForecastService(
             Total(period, hour => hour.SnowIn));
     }
 
+    private static PeriodPrecip Precipitation(UndergroundPart part) => new(part.PrecipChancePercent, part.PrecipIn, part.SnowIn);
+
     private static double? Total(List<ForecastHour> hours, Func<ForecastHour, double?> amount)
     {
         var amounts = hours.Select(amount).OfType<double>().ToList();
@@ -355,6 +380,17 @@ public sealed class DailyForecastService(
                     return (fetched, ErrorRetryDuration);
                 }
             });
+
+    // Null leaves every day on Open-Meteo: without a key or a location, after a failure, and for a station looked up
+    // as Open-Meteo for a ZIP, because those aren't rate limited and so must never spend the shared quota.
+    private Task<IReadOnlyDictionary<DateOnly, UndergroundDay>?> GetUndergroundAsync(IWeatherStation station, GeoPoint? location) =>
+        location is null || !underground.HasKey || station.Id.StartsWith(OpenMeteoStation.IdPrefix, StringComparison.OrdinalIgnoreCase)
+            ? Task.FromResult<IReadOnlyDictionary<DateOnly, UndergroundDay>?>(null)
+            : GetOptionalAsync(
+                "Weather Underground forecast",
+                string.Create(CultureInfo.InvariantCulture, $"wu-outlook:{location.Latitude},{location.Longitude}"),
+                underground.CacheDuration,
+                token => underground.GetAsync(location, token));
 
     private Task<IReadOnlyDictionary<DateOnly, DayDescription>?> GetDescriptionsAsync(GeoPoint location) =>
         GetOptionalAsync(

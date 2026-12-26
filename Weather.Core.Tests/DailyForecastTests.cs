@@ -150,6 +150,7 @@ public class DailyForecastTests
             ], http, options, TestData.Locations(http, options), TimeProvider.System),
             new StationLocator(cache),
             new OpenMeteoOutlook(http, options),
+            new WeatherUndergroundOutlook(http, options),
             new NwsDescriptions(http, cache),
             new NwsDiscussion(http, cache),
             new UsnoMoon(http),
@@ -347,7 +348,8 @@ public class DailyForecastTests
         await service.GetAsync();
         var forecast = (await service.GetWatchForecastAsync())!;
 
-        Assert.Single(urls);
+        // Open-Meteo and Weather Underground, once each.
+        Assert.Equal(2, urls.Count);
         Assert.Equal("America/New_York", forecast.TimeZoneId);
 
         // It's exactly noon, so the first hour still to come is 1pm.
@@ -451,7 +453,7 @@ public class DailyForecastTests
         await Service(http).GetAsync();
 
         Assert.Contains("latitude=43.9281", http.Requests[0].RequestUri!.Query);
-        Assert.DoesNotContain(http.Requests, request => request.RequestUri!.Host == "api.weather.com");
+        Assert.DoesNotContain(http.Requests, request => request.RequestUri!.AbsolutePath.StartsWith("/v2/pws/"));
     }
 
     [Fact]
@@ -464,7 +466,7 @@ public class DailyForecastTests
         await service.GetAsync(Id);
         await service.GetAsync(Id);
 
-        Assert.Single(http.Requests, request => request.RequestUri!.Host == "api.weather.com");
+        Assert.Single(http.Requests, request => request.RequestUri!.AbsolutePath.StartsWith("/v2/pws/"));
         Assert.Contains(http.Requests, request => request.RequestUri!.Query.Contains("latitude=42.3601"));
     }
 
