@@ -1,4 +1,5 @@
 import type { DepthPoint, GustPeriod, SnowHourlySource, SnowPeriod } from '../api/snow';
+import { inchSteps, mphSteps, valueScale, type ValueScale } from '../chartTicks';
 import type { HourlyLink } from '../snowLink';
 import {
     cumulativeByHour, dayLabel, elapsedHours, fallingInchesPerHour, hourAt, hourlyRate, hoursBetween, hourTickLabels, inchesText, intensity,
@@ -64,13 +65,18 @@ function DayGrid({ x, start, end }: { x: (hour: number) => number; start: string
     );
 }
 
-function ValueTicks({ largest, y, digits }: { largest: number; y: (value: number) => number; digits: number }) {
+/** The value axis for a view's largest value, in round numbers. */
+function scaleFor(view: StormView, values: number[]) {
+    return view === 'wind' ? valueScale(Math.max(10, ...values), mphSteps) : valueScale(Math.max(0.1, ...values), inchSteps);
+}
+
+function ValueTicks({ scale, y }: { scale: ValueScale; y: (value: number) => number }) {
     return (
         <>
-            {[0, largest / 2, largest].map(tick =>
-                <g key={tick}>
-                    <line className="chart-grid" x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} />
-                    <text className="chart-label" x={left - 6} y={y(tick) + 4} textAnchor="end">{tick.toFixed(digits)}</text>
+            {scale.ticks.map(({ value, label }) =>
+                <g key={label}>
+                    <line className="chart-grid" x1={left} x2={width - right} y1={y(value)} y2={y(value)} />
+                    <text className="chart-label" x={left - 6} y={y(value) + 4} textAnchor="end">{label}</text>
                 </g>
             )}
         </>
@@ -86,11 +92,11 @@ function PeriodBars({ bars, ice, view, start, end, label }: {
     end: string;
     label: string;
 }) {
-    const largest = Math.max(view === 'wind' ? 10 : 0.1, ...bars.map(bar => bar.value), ...(ice ?? []).map(period => period.highInches));
+    const scale = scaleFor(view, [...bars.map(bar => bar.value), ...(ice ?? []).map(period => period.highInches)]);
     const plotWidth = width - left - right;
     const plotHeight = height - top - bottom;
     const hours = hoursBetween(start, end);
-    const y = (value: number) => height - bottom - value / largest * plotHeight;
+    const y = (value: number) => height - bottom - value / scale.max * plotHeight;
     const unit = view === 'wind' ? 'mph' : 'in';
 
     function rect(bar: { start: string; end: string; value: number; low: number }, className: string, text: string) {
@@ -112,7 +118,7 @@ function PeriodBars({ bars, ice, view, start, end, label }: {
     return (
         <>
             <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-                <ValueTicks largest={largest} y={y} digits={view === 'wind' ? 0 : largest < 1 ? 2 : 1} />
+                <ValueTicks scale={scale} y={y} />
                 <DayGrid x={hour => left + hour / hours * plotWidth} start={start} end={end} />
                 {bars.filter(bar => bar.value > 0).map(bar => rect(
                     bar,
@@ -166,11 +172,11 @@ function SourceLines({ chosen, others, view, start, end }: {
     const hours = hoursBetween(start, end);
     const lines = [...others.filter(other => other.id !== chosen.id), chosen]
         .map(source => ({ source, values: hourlyValues(source, view, start, end) }));
-    const largest = Math.max(view === 'wind' ? 10 : 0.1, ...lines.flatMap(line => line.values.filter(value => value !== null)));
+    const scale = scaleFor(view, lines.flatMap(line => line.values.filter(value => value !== null)));
     const plotWidth = width - left - right;
     const plotHeight = height - top - bottom;
     const x = (hour: number) => left + hour / hours * plotWidth;
-    const y = (value: number) => height - bottom - value / largest * plotHeight;
+    const y = (value: number) => height - bottom - value / scale.max * plotHeight;
     const unit = view === 'wind' ? 'mph' : 'in';
 
     // A gap in a source's values starts a new piece of its line rather than joining across it.
@@ -189,7 +195,7 @@ function SourceLines({ chosen, others, view, start, end }: {
     return (
         <>
             <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${chosen.label}: ${describe(chosenValues)}; grey lines are the other sources.`}>
-                <ValueTicks largest={largest} y={y} digits={view === 'wind' ? 0 : largest < 1 ? 2 : 1} />
+                <ValueTicks scale={scale} y={y} />
                 <DayGrid x={x} start={start} end={end} />
                 {lines.map(({ source, values }) =>
                     <path key={source.id} className={source.id === chosen.id ? 'chart-line' : 'chart-line snow-other-line'} d={path(values)}>

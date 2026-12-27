@@ -29,3 +29,31 @@ export function timeTicks(start: number, end: number): TimeTick[] {
 
     return ticks;
 }
+
+export interface ValueScale {
+    /** The top of the axis: the largest value, rounded up to a whole step. */
+    max: number;
+    ticks: { value: number; label: string }[];
+}
+
+/** Steps for inches of snow, rain or ice. The smallest are for light amounts, which 0.25 would squash. */
+export const inchSteps = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50];
+
+/** Steps for gusts in mph. */
+export const mphSteps = [5, 10, 15, 20, 25, 50];
+
+const maxIntervals = 5;
+
+/** An axis from 0 in round numbers, using the smallest step that covers the largest value in five or fewer. */
+export function valueScale(largest: number, steps: number[]): ValueScale {
+    // The allowance keeps a total such as 0.1 + 0.2, a hair over 0.3, from adding an empty step.
+    const intervals = (step: number) => Math.max(1, Math.ceil(largest / step - 1e-9));
+    const step = steps.find(candidate => intervals(candidate) <= maxIntervals) ?? steps[steps.length - 1];
+    const digits = String(step).split('.')[1]?.length ?? 0;
+    const ticks = Array.from({ length: intervals(step) + 1 }, (_, index) => {
+        const label = (index * step).toFixed(digits);
+        return { value: Number(label), label };
+    });
+
+    return { max: ticks[ticks.length - 1].value, ticks };
+}
