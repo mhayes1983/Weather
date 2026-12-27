@@ -3,6 +3,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Weather.Core;
+using Weather.Core.Phone;
 
 namespace Weather.Mobile;
 
@@ -64,6 +65,9 @@ public sealed class AppHost(SettingsStore store)
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddWeatherCore(configuration);
+
+        // Only the app updates itself, so this isn't in AddWeatherCore, which the server shares.
+        services.AddSingleton<AppUpdateService>();
 
         // Requests still running on the old services finish there, so these aren't disposed.
         _services = services.BuildServiceProvider();

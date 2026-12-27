@@ -99,6 +99,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./Weather.WatchFace/build.ps1 -KeyStore "$env:RUNNER_TEMP\weather.keystore" -KeyAlias weather -PasswordVariable ANDROID_KEYSTORE_PASSWORD
+      # Installed copies update themselves from the android-v{version} tag, personal-weather-phone.apk and this signing
+      # key (AppUpdates.cs in Weather.Core), so changing any of them stops updates.
       # The phone and watch apps share an ID, so their files would have the same name.
       - name: Name the APKs
         shell: pwsh

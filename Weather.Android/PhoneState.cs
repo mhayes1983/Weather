@@ -6,7 +6,8 @@ namespace Weather.Mobile;
 /// <summary>
 /// What the background worker needs and the few values the widget shows, kept in Preferences. This is display
 /// state, never a forecast or a response: the station and unit the client chose, whether alerts notify, the
-/// widget's temperature, sky, high, low (with the date they're for) and time read, and the alerts already notified.
+/// widget's temperature, sky, high, low (with the date they're for) and time read, and the alerts and the app
+/// version already notified.
 /// </summary>
 public sealed class PhoneState
 {
@@ -19,6 +20,8 @@ public sealed class PhoneState
     private const string MorningTimeName = "phone-morning-time";
     private const string WatchName = "phone-watch";
     private const string WatchDaysName = "phone-watch-days";
+    private const string UpdatesName = "phone-updates";
+    private const string NotifiedVersionName = "phone-notified-version";
     private const string SeenAlertsName = "phone-seen-alerts";
     private const string TemperatureName = "widget-temperature-f";
     private const string IconName = "widget-icon";
@@ -89,6 +92,20 @@ public sealed class PhoneState
     {
         get => Store.Get(WatchDaysName, false);
         set => Store.Set(WatchDaysName, value);
+    }
+
+    /// <summary>Whether a new version of the app is looked for each day and notified.</summary>
+    public bool UpdatesEnabled
+    {
+        get => Store.Get(UpdatesName, false);
+        set => Store.Set(UpdatesName, value);
+    }
+
+    /// <summary>The last new version of the app notified, so each notifies once. Null once it's installed.</summary>
+    public string? NotifiedVersion
+    {
+        get => Store.Get<string?>(NotifiedVersionName, null);
+        set => Store.Set(NotifiedVersionName, value);
     }
 
     /// <summary>The alerts already notified: each ID with its event, one per line, so an update can be told from an upgrade.</summary>

@@ -10,7 +10,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
         <main className="prose">
             <header>
                 <h1>Privacy Policy</h1>
-                <p className="location">Effective December 26, 2026</p>
+                <p className="location">Effective December 27, 2026</p>
             </header>
 
             <p>
@@ -109,6 +109,14 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
                     encrypted with a password you choose (AES-256). The password isn't stored, on the phone or anywhere else,
                     and without it the file can't be read.
                     The file stays on your phone unless you share it. <strong>Import settings</strong> only reads the file you pick.
+                </li>
+                <li>
+                    <strong>Check for updates</strong> asks GitHub for the app's latest version, and <strong>Download and
+                    install</strong> downloads it from there, so GitHub can see your IP address. <strong>Notify me about new
+                    versions</strong>, off at first, makes the same check once a day in the background. Nothing about you, your
+                    stations or your keys is sent. The app keeps this setting, the last version it told you about, and the
+                    downloaded file until it's installed. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's
+                    privacy statement</a> applies.
                 </li>
                 <li>Uninstalling the app removes all of this, apart from any settings file you exported. You can also remove your keys from Data &amp; keys in Settings.</li>
             </ul>

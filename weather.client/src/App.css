@@ -164,6 +164,17 @@
     color: var(--text);
 }
 
+.settings-update {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+}
+
+.settings-progress {
+    width: 100%;
+    margin-top: 8px;
+    accent-color: var(--accent, var(--text-strong));
+}
+
 /* The Android app's version, under About on the Settings page. */
 .settings-version {
     margin: 8px 0 0;
