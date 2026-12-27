@@ -74,7 +74,7 @@ You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.j
    dotnet dev-certs https --trust
    ```
 
-2. Add your Weather Underground key. Without one, the WU column shows "needs key" and everything else still works.
+2. Add your Weather Underground key. Without one, the WU column shows "needs key", the Daily Forecast comes entirely from Open-Meteo, and everything else still works.
 
    ```bash
    dotnet user-secrets set "Weather:WeatherUnderground:ApiKey" "YOUR_KEY" --project Weather.Server
@@ -123,7 +123,7 @@ Other written descriptions and the forecasters' Area Forecast Discussion come fr
 
 ## Almanac
 
-Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow, always midnight to midnight, so they can differ from the Daily Forecast's) with the normal and record from the nearest official NWS climate site (an airport station with at least 50 years of records) within 40 miles, or else the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
+Below the Station page's charts, the almanac has tabs for yesterday, today and tomorrow. Each compares the high, low, precipitation and snow (measured for yesterday, forecast for today and tomorrow, always midnight to midnight, so they can differ from the Daily Forecast's: Weather Underground's rain and snow run 7am to 7am, so the almanac uses Open-Meteo's) with the normal and record from the nearest official NWS climate site (an airport station with at least 50 years of records) within 40 miles, or else the nearest climate station that still reports and has at least 30 years of records, from [ACIS](https://www.rcc-acis.org/).
 
 It also shows sunrise and sunset, hours of daylight, the change from the day before, and the total change since the last solstice (around June 21 or December 21). Sun times come from Open-Meteo, so they match the Daily Forecast, and the solstice total uses Open-Meteo's archive. Moon times and phase come from the U.S. Naval Observatory, and if it can't be reached only the moon is left out.
 

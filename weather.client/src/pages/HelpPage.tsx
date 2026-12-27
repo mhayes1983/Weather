@@ -52,7 +52,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 Below the charts, the almanac compares the high, low, precipitation and snow with the average and record
                 for the date. It opens on today, and its tabs switch to yesterday, which shows what was measured, or
                 tomorrow, which shows the forecast like today. Its values run midnight to midnight, like the averages
-                and records, so they can differ from the Daily Forecast's. The line under the table says how far that day's high
+                and records, so they can differ from the Daily Forecast's. Weather Underground's rain and snow run 7am to 7am, so the
+                almanac uses Open-Meteo's. The line under the table says how far that day's high
                 and low are above or below average. The average, record and actual come from the nearest
                 official National Weather Service climate site (an airport station with at least 50 years of records)
                 within 40 miles, or else the nearest climate station that still reports and has at least 30 years of
@@ -98,8 +99,8 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 The <RouteLink route="/daily" onNavigate={onNavigate}>Daily Forecast</RouteLink> page shows 16 days for the
                 selected station. Select a day to see its hourly forecast, sun and moon times, and a written description where
                 one is available. With a Weather Underground key, the first 6 days and their descriptions come from Weather
-                Underground, whose high is the daytime's and low is the night's after it, as on its own site. Later days run
-                midnight to midnight. Later days, every hourly table and sun times come from Open-Meteo, so a day's high or low can
+                Underground, whose high is the daytime's and low is the night's after it, as on its own site. Later days, which
+                run midnight to midnight, every hourly table and sun times come from Open-Meteo, so a day's high or low can
                 differ a little from its hours. Without a key, or when Weather Underground can't be reached, Open-Meteo
                 supplies every day. The National Weather Service writes any other descriptions, up to about 7 days. Late in the day, today's sky and icon describe the hours
                 still to come, so a sunny afternoon after a cloudy morning shows as sunny, and after sunset they describe the night.
