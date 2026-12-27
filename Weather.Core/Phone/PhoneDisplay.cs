@@ -147,7 +147,8 @@ public static class PhoneDisplay
         || day.Conditions.Contains("Snow", StringComparison.OrdinalIgnoreCase)
         || day.Conditions.Contains("Sleet", StringComparison.OrdinalIgnoreCase)
         || day.Conditions.Contains("Freezing", StringComparison.OrdinalIgnoreCase)
-        || day.Conditions.Contains("Ice", StringComparison.OrdinalIgnoreCase);
+        || day.Conditions.Contains("Ice", StringComparison.OrdinalIgnoreCase)
+        || day.Conditions.Contains("Wintry", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// How long until the next <paramref name="time"/> in <paramref name="zone"/>, today if it's still ahead,

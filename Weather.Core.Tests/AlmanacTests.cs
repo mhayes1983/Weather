@@ -139,7 +139,8 @@ public class AlmanacTests
         string TideStations = TideStations,
         string Tides = Tides,
         bool TidesFail = false,
-        bool ArchiveFails = false);
+        bool ArchiveFails = false,
+        string? Underground = null);
 
     /// <summary>A clock a test can move on, to see what's kept from one day to the next.</summary>
     private sealed class MovableTime(DateTimeOffset now) : TimeProvider
@@ -168,6 +169,7 @@ public class AlmanacTests
             var body = isUsno ? Usno
                 : isArchive ? Archive
                 : isNoaa ? (url.Contains("stations.json") ? stubs.TideStations : stubs.Tides)
+                : url.Contains("/v3/wx/forecast/") ? stubs.Underground!
                 : !isAcis ? stubs.Outlook
                 : url.EndsWith("MultiStnData") ? (stubs.Search ?? (_ => Search))(searches++)
                 : request.Content!.ReadAsStringAsync().Result.Contains("\"por\"") ? stubs.Records
@@ -184,6 +186,7 @@ public class AlmanacTests
             ["DefaultLocation:Latitude"] = "43.9281",
             ["DefaultLocation:Longitude"] = "-69.9656",
             ["DefaultLocation:TimeZoneId"] = "America/New_York",
+            ["WeatherUnderground:ApiKey"] = stubs.Underground is null ? null : "secret-wu",
         }).Build());
         services.AddSingleton<IHttpClientFactory>(http);
         return (services.BuildServiceProvider(), http);
@@ -440,6 +443,32 @@ public class AlmanacTests
         Assert.All(report.Days, day => Assert.Null(day.Tides));
         Assert.DoesNotContain(http.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("datagetter"));
         Assert.Single(http.Requests, request => request.RequestUri!.AbsolutePath.EndsWith("stations.json"));
+    }
+
+    [Fact]
+    public async Task WeatherUndergroundsDayIsMidnightToMidnightHere()
+    {
+        const string underground = """
+            {
+                "validTimeLocal": ["2026-10-30T07:00:00-0400"],
+                "temperatureMax": [60], "temperatureMin": [40],
+                "calendarDayTemperatureMax": [63], "calendarDayTemperatureMin": [45],
+                "daypart": [{ "temperature": [60, 40], "qpf": [0.1, 0.2], "qpfSnow": [1, 2] }]
+            }
+            """;
+        var (services, _) = Services(new Stubs(Underground: underground));
+        using var __ = services;
+
+        var report = (await services.GetRequiredService<AlmanacService>().GetAsync())!;
+        var daily = (await services.GetRequiredService<DailyForecastService>().GetAsync())!;
+
+        Assert.True(report.WeatherUnderground);
+        Assert.Equal((63d, 45d), (report.Days[1].High.Value, report.Days[1].Low.Value));
+        Assert.Equal((60, 40), (daily.Days[0].HighF, daily.Days[0].LowF));
+
+        // Its amounts run 7am to 7am, so the almanac's are Open-Meteo's calendar totals.
+        Assert.Equal((0.94, 0d), (report.Days[1].Precip.Value, report.Days[1].Snow.Value));
+        Assert.Equal((0.3, 3d), (daily.Days[0].PrecipIn, daily.Days[0].SnowIn));
     }
 
     [Theory]

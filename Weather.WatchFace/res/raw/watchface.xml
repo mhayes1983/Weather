@@ -144,14 +144,15 @@
             </BooleanOption>
         </BooleanConfiguration>
 
-        <!-- The default station's temperature and sky, or why there's none. -->
+        <!-- The default station's sky, temperature, and today's high and low, or why there's none. The icon has its
+             own colours, so it has no tint. -->
         <ComplicationSlot x="64" y="152" width="322" height="42" slotId="0" name="current" displayName="slot_current" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
             <DefaultProviderPolicy primaryProvider="com.mhayes1983.weather/com.mhayes1983.weather.CurrentSource" primaryProviderType="LONG_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <Variant mode="AMBIENT" target="alpha" value="220" />
             <BoundingBox x="0" y="0" width="322" height="42" />
             <Complication type="LONG_TEXT">
-                <PartImage x="4" y="2" width="38" height="38" tintColor="[CONFIGURATION.theme.0]">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                <PartImage x="2" y="0" width="42" height="42">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
                 <Condition>
                     <Expressions>

@@ -10,7 +10,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
         <main className="prose">
             <header>
                 <h1>Privacy Policy</h1>
-                <p className="location">Effective December 24, 2026</p>
+                <p className="location">Effective December 26, 2026</p>
             </header>
 
             <p>
@@ -49,7 +49,7 @@ function PrivacyPage({ onNavigate }: PrivacyPageProps) {
             <ul>
                 <li>Open-Meteo: forecasts, past forecasts for comparing models with a station, rain in the next hour, modelled air quality, modelled conditions for a ZIP code or a station's location, and past sunrise and sunset times</li>
                 <li>National Weather Service: forecasts and alerts</li>
-                <li>Weather Underground: forecasts, station readings and station search</li>
+                <li>Weather Underground: forecasts for a ZIP code or a station's location, station readings and station search</li>
                 <li>Ambient Weather: readings from the stations on the configured accounts</li>
                 <li>ACIS: averages, records and climate station measurements</li>
                 <li>US Naval Observatory: sun and moon data</li>

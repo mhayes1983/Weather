@@ -397,7 +397,7 @@ function SetupPage() {
                 {step === 1 &&
                     <>
                         <p>
-                            Optional. A personal weather station key adds Weather Underground stations and forecasts. Your key stays
+                            Optional. A personal weather station key adds Weather Underground stations and forecasts, including the first 6 days of the Daily Forecast. Your key stays
                             encrypted on this phone. Without one, the app uses Open-Meteo.
                         </p>
                         {state.hasWeatherUnderground && !removeWeatherUnderground && <p>A key is saved. Leave this blank to keep it.</p>}

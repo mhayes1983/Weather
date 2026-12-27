@@ -57,9 +57,9 @@ public sealed class StatusActivity : Activity, ISharedPreferencesOnSharedPrefere
     private void Draw()
     {
         var reading = store.Now;
-        var current = WatchDisplay.Current(reading, store.Settings, DateTimeOffset.Now);
+        var current = WatchDisplay.Current(reading, store.Forecast, store.Settings, DateTimeOffset.Now);
         FindViewById<TextView>(Resource.Id.status_station)!.Text = reading?.StationName ?? "Personal Weather";
-        FindViewById<TextView>(Resource.Id.status_weather)!.Text = current.Line;
+        FindViewById<TextView>(Resource.Id.status_weather)!.Text = current.Description;
         FindViewById<TextView>(Resource.Id.status_read)!.Text = reading is null
             ? ""
             : $"Read {Android.Text.Format.DateUtils.GetRelativeTimeSpanString(reading.ReadAt.ToUnixTimeMilliseconds())}";

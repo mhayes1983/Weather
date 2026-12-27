@@ -15,6 +15,8 @@ export interface ForecastDay {
     sunrise: string | null;
     sunset: string | null;
     hasHourly: boolean;
+    /** Weather Underground supplied the high and low, and the rest unless the day is nearly over. */
+    weatherUnderground: boolean;
 }
 
 export interface ForecastHour {
@@ -66,6 +68,9 @@ export interface ForecastDayDetail {
     hours: ForecastHour[];
     previousDate: string | null;
     nextDate: string | null;
+    /** Whether each description is Weather Underground's rather than the National Weather Service's. */
+    dayFromWeatherUnderground: boolean;
+    nightFromWeatherUnderground: boolean;
 }
 
 export interface DiscussionSection {

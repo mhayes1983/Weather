@@ -41,6 +41,7 @@ public sealed record AlmanacTide(string Time, bool High, double HeightFt);
 /// <see cref="Days"/> is yesterday, today and tomorrow, in date order. Averages and records come
 /// from <see cref="ClimateStation"/>, a public climate station near the weather station. Tides are
 /// predictions for <see cref="TideStation"/>, a public NOAA tide station, named so the page can credit it.
+/// <see cref="WeatherUnderground"/> is true when it supplied any day's forecast.
 /// </summary>
 public sealed record AlmanacReport(
     string StationName,
@@ -50,4 +51,5 @@ public sealed record AlmanacReport(
     int? RecordsSince,
     DateOnly? Today,
     IReadOnlyList<AlmanacDay> Days,
-    string? TideStation = null);
+    string? TideStation = null,
+    bool WeatherUnderground = false);

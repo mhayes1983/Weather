@@ -1,4 +1,4 @@
-import { timeTicks } from '../chartTicks';
+import { timeTicks, valueScale } from '../chartTicks';
 
 export interface ChartSeries {
     label: string;
@@ -13,6 +13,8 @@ interface StationChartProps {
     times: string[];
     series: ChartSeries[];
     maxGapMinutes: number;
+    /** The steps the value axis can be labelled in. */
+    steps: number[];
     zeroBased?: boolean;
     digits?: number;
 }
@@ -25,7 +27,7 @@ const top = 8;
 const bottom = 22;
 const minuteMs = 60 * 1000;
 
-function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBased = false, digits = 0 }: StationChartProps) {
+function StationChart({ title, range, unit, times, series, maxGapMinutes, steps, zeroBased = false, digits = 0 }: StationChartProps) {
     const maxGapMs = maxGapMinutes * minuteMs;
     const timestamps = times.map(time => Date.parse(time));
     const values = series.flatMap(line => line.values).filter(value => value !== null);
@@ -36,18 +38,14 @@ function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBa
 
     const start = timestamps[0];
     const end = timestamps[timestamps.length - 1];
-    const smallest = zeroBased ? 0 : Math.min(...values);
-    const largest = Math.max(...values);
-    const padding = zeroBased ? 0 : (largest - smallest) * 0.1;
-    const low = smallest - padding;
-    const span = largest + padding - low || 1;
+    const scale = valueScale(Math.max(...values), steps, zeroBased ? 0 : Math.min(...values));
 
     function x(time: number) {
         return left + (end === start ? 0 : (time - start) / (end - start)) * (width - left - right);
     }
 
     function y(value: number) {
-        return height - bottom - (value - low) / span * (height - top - bottom);
+        return height - bottom - (value - scale.min) / (scale.max - scale.min) * (height - top - bottom);
     }
 
     // A line breaks at missing readings and at gaps in the data.
@@ -71,10 +69,6 @@ function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBa
     }
 
     const ticks = timeTicks(start, end);
-
-    const valueTicks = [low, low + span / 2, low + span];
-    // A narrow range, such as humidity between 98 and 99%, needs more decimals so the three labels differ.
-    const tickDigits = Math.min(3, Math.max(digits, Math.ceil(-Math.log10(span / 2))));
     const summary = series
         .map(line => `${line.label}: latest ${line.values.findLast(value => value !== null)?.toFixed(digits) ?? 'none'} ${unit}`)
         .join(', ');
@@ -82,10 +76,10 @@ function StationChart({ title, range, unit, times, series, maxGapMinutes, zeroBa
     return (
         <>
             <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}, ${range}. ${summary}`}>
-                {valueTicks.map(tick =>
-                    <g key={tick}>
-                        <line className="chart-grid" x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} />
-                        <text className="chart-label" x={left - 6} y={y(tick) + 4} textAnchor="end">{tick.toFixed(tickDigits)}</text>
+                {scale.ticks.map(({ value, label }) =>
+                    <g key={label}>
+                        <line className="chart-grid" x1={left} x2={width - right} y1={y(value)} y2={y(value)} />
+                        <text className="chart-label" x={left - 6} y={y(value) + 4} textAnchor="end">{label}</text>
                     </g>
                 )}
                 {ticks.map(tick =>

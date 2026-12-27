@@ -1,4 +1,5 @@
 import type { StationHistoryPoint } from '../api/station';
+import { inchSteps, stationSteps } from '../chartTicks';
 import { displayStationTemperature, type Unit } from '../temperature';
 import { useSortableLayout } from '../useSortableLayout';
 import SortablePanel from './SortablePanel';
@@ -15,6 +16,7 @@ interface ChartSpec {
     title: string;
     unit: string;
     series: ChartSeries[];
+    steps: number[];
     zeroBased?: boolean;
     digits?: number;
 }
@@ -42,6 +44,7 @@ function StationCharts({ history, range, unit, maxGapMinutes }: StationChartsPro
     const charts: ChartSpec[] = [
         {
             title: 'Temperature',
+            steps: stationSteps.degrees,
             unit: `°${unit}`,
             digits: 1,
             series: [
@@ -51,6 +54,7 @@ function StationCharts({ history, range, unit, maxGapMinutes }: StationChartsPro
         },
         {
             title: 'Wind',
+            steps: stationSteps.wind,
             unit: 'mph',
             zeroBased: true,
             series: [
@@ -60,12 +64,14 @@ function StationCharts({ history, range, unit, maxGapMinutes }: StationChartsPro
         },
         {
             title: 'Pressure',
+            steps: stationSteps.pressure,
             unit: 'inHg',
             digits: 2,
             series: [{ label: 'Pressure', colour: 'var(--chart-1)', values: history.map(point => point.pressureInHg) }],
         },
         {
             title: 'Rain rate',
+            steps: inchSteps,
             unit: 'in/hr',
             zeroBased: true,
             digits: 2,
@@ -74,23 +80,27 @@ function StationCharts({ history, range, unit, maxGapMinutes }: StationChartsPro
         // Charts added for Ambient's extra readings are left out when a station doesn't report them.
         ...(hasAny(humidity) ? [{
             title: 'Humidity',
+            steps: stationSteps.humidity,
             unit: '%',
             series: [{ label: 'Humidity', colour: 'var(--chart-1)', values: humidity }],
         }] : []),
         ...(hasAny(uv) ? [{
             title: 'UV index',
+            steps: stationSteps.uv,
             unit: 'UV',
             zeroBased: true,
             series: [{ label: 'UV index', colour: 'var(--chart-1)', values: uv }],
         }] : []),
         ...(hasAny(solar) ? [{
             title: 'Solar radiation',
+            steps: stationSteps.solar,
             unit: 'W/m²',
             zeroBased: true,
             series: [{ label: 'Solar radiation', colour: 'var(--chart-1)', values: solar }],
         }] : []),
         ...(hasAny(indoor) ? [{
             title: 'Indoor temperature',
+            steps: stationSteps.degrees,
             unit: `°${unit}`,
             digits: 1,
             series: [{ label: 'Indoor', colour: 'var(--chart-1)', values: indoor }],
@@ -119,6 +129,7 @@ function StationCharts({ history, range, unit, maxGapMinutes }: StationChartsPro
                                 unit={chart.unit}
                                 times={times}
                                 maxGapMinutes={maxGapMinutes}
+                                steps={chart.steps}
                                 zeroBased={chart.zeroBased}
                                 digits={chart.digits}
                                 series={chart.series}

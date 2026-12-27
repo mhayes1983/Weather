@@ -21,12 +21,24 @@ public sealed record WatchSettings(bool Celsius, bool ShowDays);
 /// <summary>One of the watch face's four weather columns. A null icon means there's nothing to show.</summary>
 public sealed record WatchColumn(string Label, string? Icon, string Text);
 
-/// <summary>The watch face's current weather. <c>Detail</c> is the sky, or why there's no temperature.</summary>
-public sealed record WatchCurrent(string Temperature, string? Icon, string Detail)
+/// <summary>
+/// The watch face's current weather. <c>Detail</c> is the sky, or why there's no temperature, and <c>HighLow</c>
+/// is today's, such as "H 45  L 28", or null when there's no forecast for today.
+/// </summary>
+public sealed record WatchCurrent(string Temperature, string? Icon, string Detail, string? HighLow = null)
 {
-    /// <summary>The whole line, such as "41° Partly cloudy".</summary>
+    /// <summary>
+    /// The face's line, such as "41°  H 45  L 28". There's no room for the sky too, and the icon beside it shows
+    /// that, so the words appear only when there's no high and low.
+    /// </summary>
     [JsonIgnore]
-    public string Line => Temperature == WatchDisplay.Missing ? Detail : $"{Temperature} {Detail}".TrimEnd();
+    public string Line => Temperature != WatchDisplay.Missing && HighLow is not null ? $"{Temperature}  {HighLow}" : Sky;
+
+    /// <summary>Everything, for screen readers and the watch app's own screen, such as "41° Partly cloudy, H 45  L 28".</summary>
+    [JsonIgnore]
+    public string Description => Temperature != WatchDisplay.Missing && HighLow is not null ? $"{Sky}, {HighLow}" : Sky;
+
+    private string Sky => Temperature == WatchDisplay.Missing ? Detail : $"{Temperature} {Detail}".TrimEnd();
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
@@ -96,13 +108,36 @@ public static class WatchDisplay
     }
 
     /// <summary>
-    /// The current weather. No settings means the phone has never sent anything, or sending is turned off there.
+    /// The current weather, with today's high and low when the forecast has them. No settings means the phone has
+    /// never sent anything, or sending is turned off there.
     /// </summary>
-    public static WatchCurrent Current(WatchNow? reading, WatchSettings? settings, DateTimeOffset now) =>
+    public static WatchCurrent Current(WatchNow? reading, WatchForecast? forecast, WatchSettings? settings, DateTimeOffset now) =>
         settings is null ? new WatchCurrent(Missing, null, "Turn on in phone app")
         : reading is null ? new WatchCurrent(Missing, null, "Waiting for phone")
         : now - reading.ReadAt > ReadingLasts ? new WatchCurrent(Missing, null, "No recent reading")
-        : new WatchCurrent(Degrees(reading.TemperatureF, settings.Celsius), reading.Icon, reading.Conditions ?? "");
+        : new WatchCurrent(Degrees(reading.TemperatureF, settings.Celsius), reading.Icon, reading.Conditions ?? "", HighLow(forecast, settings.Celsius, now));
+
+    private static string? HighLow(WatchForecast? forecast, bool celsius, DateTimeOffset now)
+    {
+        if (forecast is null)
+        {
+            return null;
+        }
+
+        var today = Today(forecast, now);
+        return forecast.Days.FirstOrDefault(day => day.Date == today) is { } day && (day.HighF ?? day.LowF) is not null
+            ? $"H {Whole(day.HighF, celsius)}  L {Whole(day.LowF, celsius)}"
+            : null;
+    }
+
+    // The date at the station, which may not be the watch's.
+    private static DateOnly Today(WatchForecast forecast, DateTimeOffset now) =>
+        DateOnly.FromDateTime((TimeZoneInfo.TryFindSystemTimeZoneById(forecast.TimeZoneId, out var zone)
+            ? TimeZoneInfo.ConvertTime(now, zone)
+            : now).DateTime);
+
+    private static string Whole(double? fahrenheit, bool celsius) =>
+        fahrenheit is { } value ? Degrees(value, celsius).TrimEnd('°') : Missing;
 
     /// <summary>
     /// The four columns: the next hours still to come, or the days after today, whichever the settings say. Always
@@ -131,16 +166,13 @@ public static class WatchDisplay
     // High over low, without degree signs: a watch face's short text has room for seven characters.
     private static IEnumerable<WatchColumn> DayColumns(WatchForecast forecast, bool celsius, DateTimeOffset now)
     {
-        var today = DateOnly.FromDateTime((TimeZoneInfo.TryFindSystemTimeZoneById(forecast.TimeZoneId, out var zone)
-            ? TimeZoneInfo.ConvertTime(now, zone)
-            : now).DateTime);
-        string Whole(double? fahrenheit) => fahrenheit is { } value ? Degrees(value, celsius).TrimEnd('°') : Missing;
+        var today = Today(forecast, now);
         return forecast.Days
             .Where(day => day.Date > today)
             .Select(day => new WatchColumn(
                 day.Date.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant(),
                 day.Icon,
-                $"{Whole(day.HighF)}/{Whole(day.LowF)}"));
+                $"{Whole(day.HighF, celsius)}/{Whole(day.LowF, celsius)}"));
     }
 
     /// <summary>A °F temperature in the person's unit, such as 72°. Adding 0 turns a rounded -0 into 0.</summary>

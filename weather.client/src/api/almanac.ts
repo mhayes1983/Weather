@@ -47,6 +47,8 @@ export interface AlmanacReport {
     days: AlmanacDay[];
     /** The NOAA station the tides are predicted for, or null when none is nearby. */
     tideStation: string | null;
+    /** Weather Underground supplied any of the days' forecasts. */
+    weatherUnderground: boolean;
 }
 
 export async function fetchAlmanac(station: string, signal: AbortSignal): Promise<AlmanacReport> {
