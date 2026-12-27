@@ -31,10 +31,19 @@ function UpdateSettings() {
                 });
         };
 
+        // The daily check can find a version while the app is in the background, and its notification returns here.
+        const reload = () => {
+            if (!document.hidden) {
+                load();
+            }
+        };
+
         load();
+        document.addEventListener('visibilitychange', reload);
         const timer = busy ? window.setInterval(load, pollMs) : undefined;
         return () => {
             current = false;
+            document.removeEventListener('visibilitychange', reload);
             window.clearInterval(timer);
         };
     }, [busy]);

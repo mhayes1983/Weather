@@ -59,11 +59,18 @@ public static partial class AppUpdates
         IsNewer(version, installed) && version != lastNotified;
 }
 
-/// <summary>Checks for the app's latest release and downloads its APK. Failures throw.</summary>
-public sealed class AppUpdateService(IHttpClientFactory httpClientFactory)
+/// <summary>
+/// Checks for the app's latest release and downloads its APK. Failures throw. A download that receives nothing for
+/// <paramref name="stallTimeout"/> (45 seconds unless a test sets it) fails, so the person can try again.
+/// </summary>
+public sealed class AppUpdateService(IHttpClientFactory httpClientFactory, TimeSpan? stallTimeout = null)
 {
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(20);
+    private readonly TimeSpan _stallTimeout = stallTimeout ?? TimeSpan.FromSeconds(45);
+
+    /// <summary>Where a download is kept until it's complete and checked. Android closing the app can leave it behind.</summary>
+    public static string PartPath(string path) => path + ".part";
 
     public async Task<AppRelease> GetLatestAsync()
     {
@@ -84,11 +91,13 @@ public sealed class AppUpdateService(IHttpClientFactory httpClientFactory)
             return;
         }
 
-        var part = path + ".part";
+        var part = PartPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
-            using var timeout = new CancellationTokenSource(DownloadTimeout);
+            using var total = new CancellationTokenSource(DownloadTimeout);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(total.Token);
+            timeout.CancelAfter(_stallTimeout);
             var client = httpClientFactory.CreateClient(WeatherHttp.ClientName);
             // Only the headers count towards the client's own timeout, which is too short for the whole file.
             using var response = await client.GetAsync(release.ApkUrl, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -98,18 +107,20 @@ public sealed class AppUpdateService(IHttpClientFactory httpClientFactory)
             await using (var file = File.Create(part))
             {
                 var buffer = new byte[81920];
-                long total = 0;
+                long received = 0;
                 int read;
                 while ((read = await source.ReadAsync(buffer, timeout.Token)) > 0)
                 {
-                    total += read;
-                    if (total > release.Size)
+                    // Each part that arrives restarts the wait.
+                    timeout.CancelAfter(_stallTimeout);
+                    received += read;
+                    if (received > release.Size)
                     {
                         throw new InvalidDataException("The download is larger than the release says.");
                     }
 
                     await file.WriteAsync(buffer.AsMemory(0, read), timeout.Token);
-                    progress((int)(total * 100 / release.Size));
+                    progress((int)(received * 100 / release.Size));
                 }
             }
 

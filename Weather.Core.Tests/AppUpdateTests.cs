@@ -153,6 +153,33 @@ public sealed class AppUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task StopsADownloadThatStalls()
+    {
+        var progress = new List<int>();
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream(Apk[..100_000])) });
+        var service = new AppUpdateService(http, TimeSpan.FromMilliseconds(200));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.DownloadAsync(Release(Apk), ApkPath, progress.Add).WaitAsync(TimeSpan.FromSeconds(20)));
+
+        Assert.Equal(50, progress[^1]);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    /// <summary>Sends what it has, then nothing more, without ending.</summary>
+    private sealed class StallingStream(byte[] content) : MemoryStream(content)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == Length)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task FailedRequestsThrow()
     {
         var service = new AppUpdateService(new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.Forbidden)));

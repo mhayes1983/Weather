@@ -86,6 +86,23 @@ public sealed class AppUpdater(AppHost host, PhoneState phone)
         }
     }
 
+    /// <summary>Removes a download that Android cut short by closing the app. Only at startup, before one can begin.</summary>
+    public static void RemovePartialDownload()
+    {
+        try
+        {
+            var part = AppUpdateService.PartPath(ApkPath);
+            if (File.Exists(part))
+            {
+                File.Delete(part);
+            }
+        }
+        catch (Exception exception)
+        {
+            Android.Util.Log.Warn("AppUpdater", exception.GetType().Name);
+        }
+    }
+
     /// <summary>Removes a downloaded APK once it's installed, or once a newer version was installed another way.</summary>
     public static void RemoveOldDownload(Context context)
     {

@@ -20,6 +20,7 @@ public class MainApplication(IntPtr handle, JniHandleOwnership ownership) : Maui
 
         // After an update, its notification and download are no longer needed.
         UpdateCheck.ClearIfInstalled(this, state);
+        AppUpdater.RemovePartialDownload();
         _ = Task.Run(() => AppUpdater.RemoveOldDownload(this));
     }
 }
