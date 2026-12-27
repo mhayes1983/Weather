@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inchSteps, mphSteps, timeTicks, valueScale } from '../src/chartTicks.ts';
+import { inchSteps, mphSteps, stationSteps, timeTicks, valueScale } from '../src/chartTicks.ts';
 
 const hourMs = 60 * 60 * 1000;
 
@@ -23,7 +23,7 @@ test('a week is labelled at each local midnight', () => {
     }));
 });
 
-const labels = (largest: number, steps: number[]) => valueScale(largest, steps).ticks.map(tick => tick.label);
+const labels = (largest: number, steps: number[], smallest?: number) => valueScale(largest, steps, smallest).ticks.map(tick => tick.label);
 
 test('gusts are labelled in round numbers up to the step above the strongest', () => {
     assert.deepEqual(labels(44, mphSteps), ['0', '10', '20', '30', '40', '50']);
@@ -44,4 +44,17 @@ test('the axis always reaches the largest value, and rounding error adds no step
         assert.ok(valueScale(largest, inchSteps).max >= largest);
         assert.ok(valueScale(largest, mphSteps).max >= largest);
     }
+});
+
+test('an axis that starts above or below zero is labelled in round numbers too', () => {
+    assert.deepEqual(labels(44.2, stationSteps.degrees, 30.6), ['30', '35', '40', '45']);
+    assert.deepEqual(labels(6.8, stationSteps.degrees, -3.4), ['-5', '0', '5', '10']);
+    assert.deepEqual(labels(30.17, stationSteps.pressure, 29.84), ['29.8', '29.9', '30.0', '30.1', '30.2']);
+    assert.deepEqual(labels(99, stationSteps.humidity, 98), ['98', '99']);
+});
+
+test('a flat line still gets an axis, never above 100% humidity', () => {
+    assert.deepEqual(labels(100, stationSteps.humidity, 100), ['99', '100']);
+    assert.deepEqual(labels(0, inchSteps), ['0.00', '0.05']);
+    assert.deepEqual(labels(0, stationSteps.degrees, 0), ['0.0', '0.5']);
 });

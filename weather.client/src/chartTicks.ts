@@ -31,6 +31,8 @@ export function timeTicks(start: number, end: number): TimeTick[] {
 }
 
 export interface ValueScale {
+    /** The bottom of the axis: the smallest value, rounded down to a whole step. */
+    min: number;
     /** The top of the axis: the largest value, rounded up to a whole step. */
     max: number;
     ticks: { value: number; label: string }[];
@@ -42,18 +44,39 @@ export const inchSteps = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50];
 /** Steps for gusts in mph. */
 export const mphSteps = [5, 10, 15, 20, 25, 50];
 
+/** Steps for each kind of station chart. Degrees are the same in °F and °C. */
+export const stationSteps = {
+    degrees: [0.5, 1, 2, 5, 10, 20, 50],
+    wind: [2, 5, 10, 15, 20, 25, 50],
+    pressure: [0.02, 0.05, 0.1, 0.2, 0.5, 1],
+    humidity: [1, 2, 5, 10, 20],
+    uv: [1, 2, 3, 5],
+    solar: [10, 20, 50, 100, 200, 250, 500],
+};
+
 const maxIntervals = 5;
 
-/** An axis from 0 in round numbers, using the smallest step that covers the largest value in five or fewer. */
-export function valueScale(largest: number, steps: number[]): ValueScale {
+/** An axis in round numbers, from 0 unless given a smallest value, using the smallest step that needs five or fewer. */
+export function valueScale(largest: number, steps: number[], smallest = 0): ValueScale {
     // The allowance keeps a total such as 0.1 + 0.2, a hair over 0.3, from adding an empty step.
-    const intervals = (step: number) => Math.max(1, Math.ceil(largest / step - 1e-9));
-    const step = steps.find(candidate => intervals(candidate) <= maxIntervals) ?? steps[steps.length - 1];
+    const first = (step: number) => Math.floor(smallest / step + 1e-9);
+    const last = (step: number) => Math.ceil(largest / step - 1e-9);
+    const step = steps.find(candidate => last(candidate) - first(candidate) <= maxIntervals) ?? steps[steps.length - 1];
+    let [from, to] = [first(step), last(step)];
+    if (from === to) {
+        // One flat value still needs an axis. It grows downward, so humidity never shows over 100%, except from 0.
+        if (to === 0) {
+            to++;
+        } else {
+            from--;
+        }
+    }
+
     const digits = String(step).split('.')[1]?.length ?? 0;
-    const ticks = Array.from({ length: intervals(step) + 1 }, (_, index) => {
-        const label = (index * step).toFixed(digits);
+    const ticks = Array.from({ length: to - from + 1 }, (_, index) => {
+        const label = ((from + index) * step).toFixed(digits);
         return { value: Number(label), label };
     });
 
-    return { max: ticks[ticks.length - 1].value, ticks };
+    return { min: ticks[0].value, max: ticks[ticks.length - 1].value, ticks };
 }
