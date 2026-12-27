@@ -69,12 +69,25 @@ public sealed record PhoneSettings(
     bool WatchEnabled,
     bool WatchShowsDays);
 
+/// <summary>Where an update has got to. State is Idle, Checking, Current, Available, Downloading, Ready or Failed.</summary>
+public sealed record UpdateStatus(
+    string State,
+    string InstalledVersion,
+    string? NewVersion,
+    string? PageUrl,
+    int Percent,
+    string? Message,
+    bool NotifyEnabled,
+    bool NotificationsAllowed,
+    bool WatchEnabled);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(SetupState))]
 [JsonSerializable(typeof(SetupRequest))]
 [JsonSerializable(typeof(SetupResult))]
 [JsonSerializable(typeof(PhoneSettings))]
+[JsonSerializable(typeof(UpdateStatus))]
 [JsonSerializable(typeof(List<SetupAmbientKeys>))]
 [JsonSerializable(typeof(List<AmbientDeviceChoice>))]
 [JsonSerializable(typeof(ExportResult))]

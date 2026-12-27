@@ -281,6 +281,13 @@ function HelpPage({ onNavigate }: HelpPageProps) {
                 another. On a new phone, choose <strong>Import a settings file</strong> on the first step of setup to skip the rest. The file includes the Watch settings from this app, but not the colour, clock, arcs and boxes you choose on the watch itself, which stay on the watch. The password isn't kept anywhere, so a forgotten one can't be recovered. On Android 12 and later, the Auto theme uses your wallpaper's colours.
             </p>
             <p>
+                The <strong>Updates</strong> section of Settings has <strong>Check for updates</strong>, which looks for a
+                new version on GitHub, then <strong>Download and install</strong>. Android asks you to allow this the first
+                time, and to confirm each install. Your settings and keys stay. <strong>Notify me about new versions</strong>,
+                off at first, checks once a day and tells you of each new version once. A copy of the app that wasn't
+                installed from GitHub can't be updated this way, and the watch app and watch face are updated separately.
+            </p>
+            <p>
                 In the app, pull down from the top of the Station, Daily Forecast and Alerts pages to load them again. Readings
                 come fresh after a minute, while forecasts keep the copy the app already has for up to an hour.
             </p>

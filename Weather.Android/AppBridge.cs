@@ -12,7 +12,7 @@ namespace Weather.Mobile;
 /// What the React client can call. Values cross as strings, and keys only ever go one way:
 /// the client is told whether a key is saved, never what it is.
 /// </summary>
-public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phone)
+public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phone, AppUpdater updater)
 {
     /// <summary>
     /// The client's default station, the name the person gave it (if any) and its unit, for the widget and the
@@ -120,6 +120,32 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
         return GetPhoneSettings();
     }
 
+    /// <summary>Where a check or an update has got to, which the client asks again while one is running.</summary>
+    public string GetUpdateStatus() => JsonSerializer.Serialize(updater.Status(), AppJson.Default.UpdateStatus);
+
+    public string CheckForUpdate()
+    {
+        updater.StartCheck();
+        return GetUpdateStatus();
+    }
+
+    /// <summary>Downloads the version the last check found and opens Android's installer.</summary>
+    public string InstallUpdate()
+    {
+        updater.StartInstall();
+        return GetUpdateStatus();
+    }
+
+    /// <summary>The daily check for a new version, which only notifies.</summary>
+    public async Task<string> SetUpdateNotifications(string value)
+    {
+        var enabled = value == "true";
+        await AskToNotifyAsync(enabled);
+        phone.UpdatesEnabled = enabled;
+        UpdateCheck.Schedule(Android.App.Application.Context, phone);
+        return GetUpdateStatus();
+    }
+
     private static async Task AskToNotifyAsync(bool enabling)
     {
         if (enabling && !AlertNotifier.CanNotify(Android.App.Application.Context))
@@ -196,7 +222,7 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
                 DateTimeOffset.Now,
                 browser,
                 settings is null ? null : new BackupSetup(settings.Location.Zip, settings.StationIds, settings.AddedStationIds, settings.AmbientStations ?? []),
-                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture), phone.WatchEnabled, phone.WatchShowsDays),
+                new BackupPhone(phone.AlertsEnabled, phone.StatusBarEnabled, phone.MorningEnabled, phone.MorningTime.ToString("HH:mm", CultureInfo.InvariantCulture), phone.WatchEnabled, phone.WatchShowsDays, phone.UpdatesEnabled),
                 await ReadKeysAsync(settings));
             var name = string.Create(CultureInfo.InvariantCulture, $"personal-weather-settings-{DateTime.Now:yyyy-MM-dd}.json");
             // Deriving the key takes about a second, so it stays off the UI thread.
@@ -325,18 +351,20 @@ public sealed class AppBridge(AppHost host, SettingsStore store, PhoneState phon
 
         if (backup.Phone is { } settings)
         {
-            await AskToNotifyAsync(settings.AlertsEnabled || settings.StatusBarEnabled || settings.MorningEnabled);
+            await AskToNotifyAsync(settings.AlertsEnabled || settings.StatusBarEnabled || settings.MorningEnabled || settings.UpdatesEnabled);
             phone.AlertsEnabled = settings.AlertsEnabled;
             phone.StatusBarEnabled = settings.StatusBarEnabled;
             phone.MorningEnabled = settings.MorningEnabled;
             phone.MorningTime = TimeOnly.ParseExact(settings.MorningTime, "HH:mm", CultureInfo.InvariantCulture);
             phone.WatchEnabled = settings.WatchEnabled;
             phone.WatchShowsDays = settings.WatchShowsDays;
+            phone.UpdatesEnabled = settings.UpdatesEnabled;
             var context = Android.App.Application.Context;
             StatusBarTemperature.Update(context, phone);
             _ = WatchSync.SendSettingsAsync(context, phone);
             PhoneWork.Schedule(context, refreshNow: true);
             MorningSummary.Schedule(context, phone, AndroidX.Work.ExistingWorkPolicy.Replace!);
+            UpdateCheck.Schedule(context, phone);
         }
 
         return new ImportResult(true, null, backup.Browser);

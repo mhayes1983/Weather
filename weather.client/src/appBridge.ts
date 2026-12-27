@@ -122,6 +122,41 @@ export function setWatch(enabled: boolean, showsDays: boolean) {
     return setPhoneSetting('SetWatch', [String(enabled), String(showsDays)]);
 }
 
+export interface UpdateStatus {
+    state: 'Idle' | 'Checking' | 'Current' | 'Available' | 'Downloading' | 'Ready' | 'Failed';
+    installedVersion: string;
+    newVersion: string | null;
+    /** The new version's page on GitHub. */
+    pageUrl: string | null;
+    percent: number;
+    message: string | null;
+    notifyEnabled: boolean;
+    notificationsAllowed: boolean;
+    watchEnabled: boolean;
+}
+
+async function callUpdater(method: string, args: string[] = []) {
+    return JSON.parse(await window.HybridWebView.InvokeDotNet(method, args) as string) as UpdateStatus;
+}
+
+export function getUpdateStatus() {
+    return callUpdater('GetUpdateStatus');
+}
+
+/** Starts a check and returns at once. The status says how it's going. */
+export function checkForUpdate() {
+    return callUpdater('CheckForUpdate');
+}
+
+/** Starts downloading the version the last check found, then opens Android's installer. Returns at once. */
+export function installUpdate() {
+    return callUpdater('InstallUpdate');
+}
+
+export function setUpdateNotifications(enabled: boolean) {
+    return callUpdater('SetUpdateNotifications', [String(enabled)]);
+}
+
 /** Asks for approximate location once and returns its ZIP code, or why there isn't one. */
 export async function getLocationZip() {
     return JSON.parse(await window.HybridWebView.InvokeDotNet('GetLocationZip') as string) as { zip: string | null; error: string | null };

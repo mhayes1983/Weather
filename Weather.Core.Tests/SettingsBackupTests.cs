@@ -83,13 +83,13 @@ public class SettingsBackupTests
             BackupJson.Default.SettingsBackup)!;
 
         Assert.Null(SettingsBackups.Problem(backup));
-        Assert.Equal(new BackupPhone(true, false, true, "07:00", false, false), backup.Phone);
+        Assert.Equal(new BackupPhone(true, false, true, "07:00", false, false, false), backup.Phone);
     }
 
     [Fact]
-    public void WatchSettingsSurviveExportAndImport()
+    public void WatchAndUpdateSettingsSurviveExportAndImport()
     {
-        var phone = new BackupPhone(false, true, false, "06:30", true, true);
+        var phone = new BackupPhone(false, true, false, "06:30", true, true, true);
         var backup = new SettingsBackup(SettingsBackups.AppName, SettingsBackups.CurrentVersion, DateTimeOffset.UnixEpoch, [], null, phone);
 
         var json = System.Text.Json.JsonSerializer.Serialize(backup, BackupJson.Default.SettingsBackup);

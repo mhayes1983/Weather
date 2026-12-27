@@ -8,4 +8,6 @@
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- Asked for only when "Use my location" is pressed in setup. Approximate only. -->
 	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+	<!-- Used only when an update is installed from Settings. Android asks the person to allow it, and to confirm each install. -->
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>
