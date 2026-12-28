@@ -2337,6 +2337,13 @@ a.daily-row:focus-visible {
     opacity: 0.6;
 }
 
+.snow-clear {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
 .snow-manual .zip-form {
     flex-wrap: wrap;
 }

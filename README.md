@@ -220,6 +220,7 @@ These are in the `Weather` section of `Weather.Server/appsettings.json`:
 | `FreeSourceCacheMinutes` | 60 | How long to keep results from sources without a key |
 | `ErrorRetryMinutes` | 5 | How long to wait before retrying a failed source |
 | `AlertCacheMinutes` | 2 | How long to keep a station's alerts |
+| `AlertErrorRetrySeconds` | 30 | How long to wait before asking NWS again after a failed alert check |
 | `RateLimits:LookupsPerWindow` | 10 | Station lookups each IP address may make per window |
 | `RateLimits:NewStationsPerWindow` | 30 | Looked-up Weather Underground stations each IP address may open per window, each counted once |
 | `RateLimits:WindowMinutes` | 60 | The window, in minutes. `RateLimits:Enabled` false turns the limits off |

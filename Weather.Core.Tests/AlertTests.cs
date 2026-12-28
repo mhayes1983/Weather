@@ -41,9 +41,13 @@ public class AlertTests
     private static string Respond(string url) =>
         url.Contains("/alerts/active") ? Alerts : StationLocation;
 
-    private static AlertService Service(StubHttp http, string? key = "secret-wu", WeatherCache? cache = null)
+    private static AlertService Service(StubHttp http, string? key = "secret-wu", WeatherCache? cache = null, int errorRetrySeconds = 30)
     {
-        var options = TestData.Options(settings => settings.WeatherUnderground.ApiKey = key);
+        var options = TestData.Options(settings =>
+        {
+            settings.WeatherUnderground.ApiKey = key;
+            settings.AlertErrorRetrySeconds = errorRetrySeconds;
+        });
         var time = new FixedTime(TestData.Now);
         cache ??= new WeatherCache();
         return new AlertService(
@@ -52,7 +56,7 @@ public class AlertTests
                 new WeatherUndergroundStation(new WeatherStationOptions { Id = Id, Name = "Test" }, http, options),
             ], http, options, TestData.Locations(http, options), TimeProvider.System),
             new StationLocator(cache),
-            new NwsAlerts(http, time),
+            new NwsAlerts(http, time) { RetryDelay = TimeSpan.Zero },
             cache,
             options,
             NullLogger<AlertService>.Instance);
@@ -199,6 +203,121 @@ public class AlertTests
         Assert.Equal(SourceStatus.Error, report.Status);
         Assert.Equal("Source returned HTTP 503", report.Message);
         Assert.Empty(report.Alerts);
+    }
+
+    [Theory]
+    [InlineData("503")]
+    [InlineData("dropped")]
+    [InlineData("truncated")]
+    public async Task BriefFailuresAreRetried(string failure)
+    {
+        var calls = 0;
+        var http = new StubHttp(_ => ++calls > 2
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Alerts) }
+            : failure switch
+            {
+                "503" => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+                "dropped" => throw new HttpRequestException("Connection reset"),
+                _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"features\":[") },
+            });
+
+        var report = (await Service(http).GetAsync())!;
+
+        Assert.Equal(SourceStatus.Ok, report.Status);
+        Assert.NotEmpty(report.Alerts);
+        Assert.Equal(3, http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task RetriesStopAfterThreeAttempts()
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        Assert.Equal(SourceStatus.Error, (await Service(http).GetAsync())!.Status);
+        Assert.Equal(3, http.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task RefusedRequestsAreNotRetried(HttpStatusCode status)
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(status));
+
+        Assert.Equal(SourceStatus.Error, (await Service(http).GetAsync())!.Status);
+        Assert.Single(http.Requests);
+    }
+
+    [Fact]
+    public async Task AStalledFirstRequestIsRetried()
+    {
+        var http = new StallingHttp(stalls: 1);
+        var alerts = new NwsAlerts(http, new FixedTime(TestData.Now))
+        {
+            RetryDelay = TimeSpan.Zero,
+            FirstAttemptTimeout = TimeSpan.FromMilliseconds(50),
+        };
+
+        Assert.NotEmpty(await alerts.GetAsync(new GeoPoint(43.9281, -69.9656), CancellationToken.None));
+        Assert.Equal(2, http.Calls);
+    }
+
+    [Fact]
+    public async Task TheCallersTimeoutStopsRetries()
+    {
+        var http = new StallingHttp(stalls: int.MaxValue);
+        var alerts = new NwsAlerts(http, new FixedTime(TestData.Now)) { RetryDelay = TimeSpan.Zero };
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => alerts.GetAsync(new GeoPoint(43.9281, -69.9656), timeout.Token));
+        Assert.Equal(1, http.Calls);
+    }
+
+    [Fact]
+    public async Task FailuresAreCachedOnlyBriefly()
+    {
+        var failing = true;
+        var http = new StubHttp(_ => failing
+            ? new HttpResponseMessage(HttpStatusCode.BadRequest)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Alerts) });
+        var service = Service(http, errorRetrySeconds: 1);
+
+        Assert.Equal(SourceStatus.Error, (await service.GetAsync())!.Status);
+        failing = false;
+        await Task.Delay(TimeSpan.FromSeconds(1.2));
+
+        Assert.Equal(SourceStatus.Ok, (await service.GetAsync())!.Status);
+    }
+
+    [Fact]
+    public async Task AFailedStationLookupIsNotRetriedSooner()
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        var service = Service(http, errorRetrySeconds: 1);
+
+        Assert.Equal(SourceStatus.Error, (await service.GetAsync(Id))!.Status);
+        await Task.Delay(TimeSpan.FromSeconds(1.2));
+
+        Assert.Equal(SourceStatus.Error, (await service.GetAsync(Id))!.Status);
+        Assert.Single(http.Requests);
+    }
+
+    private sealed class StallingHttp(int stalls) : HttpMessageHandler, IHttpClientFactory
+    {
+        public int Calls { get; private set; }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (++Calls <= stalls)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Alerts) };
+        }
     }
 
     [Fact]

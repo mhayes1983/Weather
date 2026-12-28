@@ -86,8 +86,8 @@ public sealed class SnowAlertService(
                 }
                 catch (Exception exception)
                 {
-                    logger.LogWarning("Snow alerts for {Zip} failed: {Error}", zip, exception.GetType().Name);
-                    return (new ZipAlerts(null), ttl);
+                    logger.LogWarning("Snow alerts for {Zip} failed: {Reason} ({Error})", zip, SourceFailure.Describe(exception), exception.GetType().Name);
+                    return (new ZipAlerts(null), TimeSpan.FromSeconds(options.Value.AlertErrorRetrySeconds));
                 }
             });
 
