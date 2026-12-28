@@ -314,6 +314,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     }
 
     function handleManualChange(rowId: string, zip: string, part: keyof ManualValue, value: number | null) {
+        // Otherwise deleting the last value and typing another would bring the question back and take the focus.
+        setConfirmingClear(undefined);
         if (manual) {
             updateManual(setManualValue(manual, rowId, zip, part, value, start, end));
         }

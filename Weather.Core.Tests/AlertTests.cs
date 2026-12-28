@@ -290,6 +290,19 @@ public class AlertTests
         Assert.Equal(SourceStatus.Ok, (await service.GetAsync())!.Status);
     }
 
+    [Fact]
+    public async Task AFailedStationLookupIsNotRetriedSooner()
+    {
+        var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        var service = Service(http, errorRetrySeconds: 1);
+
+        Assert.Equal(SourceStatus.Error, (await service.GetAsync(Id))!.Status);
+        await Task.Delay(TimeSpan.FromSeconds(1.2));
+
+        Assert.Equal(SourceStatus.Error, (await service.GetAsync(Id))!.Status);
+        Assert.Single(http.Requests);
+    }
+
     private sealed class StallingHttp(int stalls) : HttpMessageHandler, IHttpClientFactory
     {
         public int Calls { get; private set; }

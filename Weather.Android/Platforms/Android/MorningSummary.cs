@@ -40,8 +40,8 @@ public static class MorningSummary
         var request = new OneTimeWorkRequest.Builder(Java.Lang.Class.FromType(typeof(MorningWorker)))
             .SetInitialDelay((long)delay.TotalMilliseconds, TimeUnit.Milliseconds!)!
             .SetConstraints(new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build())!
-            // Retries come 3 and then 6 more minutes later. A failure is cached (2 minutes for alerts, 5 for the
-            // forecast), so the first retry gets fresh alerts and the last a fresh forecast.
+            // Retries come 3 and then 6 more minutes later. A failure is cached (30 seconds for alerts, 5 minutes for
+            // the forecast), so the first retry gets fresh alerts and the last a fresh forecast.
             .SetBackoffCriteria(BackoffPolicy.Linear!, 180, TimeUnit.Seconds!)!
             .Build();
         manager.EnqueueUniqueWork(UniqueName, policy, (OneTimeWorkRequest)request);
