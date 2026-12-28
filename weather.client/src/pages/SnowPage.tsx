@@ -133,6 +133,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     const [hiddenRows, setHiddenRows] = useState<string[]>([]);
     const [manualByView, setManualByView] = useState(loadAllManual);
     const [manualGeneration, setManualGeneration] = useState(0);
+    // The view whose Clear button is asking to be confirmed, so switching views drops the question.
+    const [confirmingClear, setConfirmingClear] = useState<ManualView>();
     const [newRow, setNewRow] = useState('');
     // Each town's hourly data, by town and dates. It comes from the same cached results as the table.
     const [hourly, setHourly] = useState<Record<string, HourlyState>>({});
@@ -288,6 +290,7 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     // Switching views uses the data already loaded. A loaded storm's address follows the view, so a copied link opens on it.
     function handleView(next: StormView) {
         setView(next);
+        setConfirmingClear(undefined);
         setCopied(false);
         if (!isApp && request) {
             window.history.replaceState(window.history.state, '', snowLinkPath(request.start, request.end, request.zips, next));
@@ -317,7 +320,8 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
     }
 
     function handleClearManual() {
-        if (manual && window.confirm(`Clear every value typed into the ${viewInfo[view].label.toLowerCase()} manual rows? The rows themselves stay.`)) {
+        setConfirmingClear(undefined);
+        if (manual) {
             updateManual(clearManualValues(manual));
             setManualGeneration(generation => generation + 1);
         }
@@ -581,7 +585,13 @@ function SnowPage({ route, onNavigate }: SnowPageProps) {
                                     <input id="snow-row" className="snow-row-name" maxLength={40} value={newRow} onChange={event => setNewRow(event.target.value)} />
                                     <button type="submit" disabled={!newRow.trim()}>Add</button>
                                 </form>
-                                <button type="button" onClick={handleClearManual} disabled={!hasManualValues(manual)}>Clear manual values</button>
+                                {confirmingClear === manualView && hasManualValues(manual)
+                                    ? <div className="snow-clear" role="group" aria-label="Clear manual values">
+                                        <span role="status">Clear all the {viewInfo[view].label.toLowerCase()} values you typed? The rows stay.</span>
+                                        <button type="button" onClick={handleClearManual}>Clear values</button>
+                                        <button type="button" autoFocus onClick={() => setConfirmingClear(undefined)}>Cancel</button>
+                                    </div>
+                                    : <button type="button" onClick={() => setConfirmingClear(manualView)} disabled={!hasManualValues(manual)}>Clear manual values</button>}
                             </div>
                             {manual.start && hasManualValues(manual) &&
                                 <p className="table-note">

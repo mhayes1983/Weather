@@ -18,5 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // The Android app's web view shows no native dialogs, and confirm() returns false there.
+      'no-alert': 'error',
+    },
   },
 ])
