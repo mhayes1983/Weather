@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Weather.Core.Models;
 
@@ -7,7 +8,14 @@ namespace Weather.Core.Alerts;
 public sealed class NwsAlerts(IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
 {
     private const string Endpoint = "https://api.weather.gov/alerts/active";
+    private const int MaxAttempts = 3;
     private static readonly string[] SeverityOrder = ["Extreme", "Severe", "Moderate", "Minor"];
+
+    /// <summary>A first request that stalls is dropped after this, so the retry has the rest of the caller's time.</summary>
+    public TimeSpan FirstAttemptTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The wait before the first retry. The second waits twice as long.</summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
 
     public async Task<IReadOnlyList<WeatherAlert>> GetAsync(GeoPoint location, CancellationToken cancellationToken)
     {
@@ -16,8 +24,7 @@ public sealed class NwsAlerts(IHttpClientFactory httpClientFactory, TimeProvider
             CultureInfo.InvariantCulture,
             $"{Endpoint}?point={location.Latitude:0.####},{location.Longitude:0.####}&status=actual&message_type=alert,update");
 
-        var client = httpClientFactory.CreateClient(WeatherHttp.ClientName);
-        using var document = JsonDocument.Parse(await client.GetStringAsync(url, cancellationToken));
+        using var document = await FetchAsync(url, cancellationToken);
 
         var now = timeProvider.GetUtcNow();
         return document.RootElement.GetProperty("features").EnumerateArray()
@@ -28,6 +35,38 @@ public sealed class NwsAlerts(IHttpClientFactory httpClientFactory, TimeProvider
             .ThenBy(alert => alert.Ends is null ? DateTimeOffset.MaxValue : DateTimeOffset.Parse(alert.Ends, CultureInfo.InvariantCulture))
             .ToList();
     }
+
+    // Single requests to NWS fail now and then, and with no last good data to show, each failure
+    // would say alerts are unavailable.
+    private async Task<JsonDocument> FetchAsync(string url, CancellationToken cancellationToken)
+    {
+        var client = httpClientFactory.CreateClient(WeatherHttp.ClientName);
+        for (var attempt = 1; ; attempt++)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (attempt == 1)
+            {
+                limit.CancelAfter(FirstAttemptTimeout);
+            }
+
+            try
+            {
+                return JsonDocument.Parse(await client.GetStringAsync(url, limit.Token));
+            }
+            catch (Exception exception) when (attempt < MaxAttempts && !cancellationToken.IsCancellationRequested && IsTransient(exception))
+            {
+                await Task.Delay(RetryDelay * attempt, cancellationToken);
+            }
+        }
+    }
+
+    // Any other 4xx, including 429, would only be refused again.
+    private static bool IsTransient(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: { } status } => (int)status >= 500 || status == HttpStatusCode.RequestTimeout,
+        HttpRequestException or IOException or OperationCanceledException or JsonException => true,
+        _ => false,
+    };
 
     private static WeatherAlert ReadAlert(JsonElement properties) => new(
         properties.GetProperty("id").GetString()!,

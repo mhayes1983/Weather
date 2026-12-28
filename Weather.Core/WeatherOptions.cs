@@ -16,6 +16,9 @@ public sealed class WeatherOptions
     public int ErrorRetryMinutes { get; set; } = 5;
     public int AlertCacheMinutes { get; set; } = 2;
 
+    /// <summary>Shorter than the page's minute refresh, so its next check asks NWS again.</summary>
+    public int AlertErrorRetrySeconds { get; set; } = 30;
+
     /// <summary>A week of Ambient Weather history is about 7 calls at one a second, so it gets longer than other sources.</summary>
     public int WeekHistoryTimeoutSeconds { get; set; } = 60;
 

@@ -309,7 +309,7 @@ public class SnowTests
                   ] }
                   """);
         var service = new SnowAlertService(
-            new LocationResolver(http, cache, options), new NwsAlerts(http, Time), cache, options, NullLogger<SnowAlertService>.Instance);
+            new LocationResolver(http, cache, options), new NwsAlerts(http, Time) { RetryDelay = TimeSpan.Zero }, cache, options, NullLogger<SnowAlertService>.Instance);
 
         var report = await service.GetAsync(["04086", "04011"]);
 
@@ -326,7 +326,7 @@ public class SnowTests
         var options = TestData.Options();
         var http = new StubHttp(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         var service = new SnowAlertService(
-            new LocationResolver(http, cache, options), new NwsAlerts(http, Time), cache, options, NullLogger<SnowAlertService>.Instance);
+            new LocationResolver(http, cache, options), new NwsAlerts(http, Time) { RetryDelay = TimeSpan.Zero }, cache, options, NullLogger<SnowAlertService>.Instance);
 
         var report = await service.GetAsync(["04086"]);
 
@@ -761,7 +761,7 @@ public class SnowTests
                   ] }
                   """);
         var service = new SnowAlertService(
-            new LocationResolver(http, cache, options), new NwsAlerts(http, Time), cache, options, NullLogger<SnowAlertService>.Instance);
+            new LocationResolver(http, cache, options), new NwsAlerts(http, Time) { RetryDelay = TimeSpan.Zero }, cache, options, NullLogger<SnowAlertService>.Instance);
 
         var report = await service.GetAsync(["04086"]);
 

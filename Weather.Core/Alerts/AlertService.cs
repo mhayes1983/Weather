@@ -42,8 +42,9 @@ public sealed class AlertService(
                 catch (Exception exception)
                 {
                     // Old alerts could be wrong, so a failure reports itself rather than showing last good data.
-                    logger.LogWarning("Alerts for {Id} failed: {Error}", station.Id, exception.GetType().Name);
-                    return (new AlertReport(station.Name, SourceStatus.Error, SourceFailure.Describe(exception), []), ttl);
+                    var reason = SourceFailure.Describe(exception);
+                    logger.LogWarning("Alerts for {Id} failed: {Reason} ({Error})", station.Id, reason, exception.GetType().Name);
+                    return (new AlertReport(station.Name, SourceStatus.Error, reason, []), TimeSpan.FromSeconds(options.Value.AlertErrorRetrySeconds));
                 }
             });
     }
